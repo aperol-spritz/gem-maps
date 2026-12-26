@@ -5,6 +5,7 @@ import {ID} from './id.mjs';
 import {isMapJournal,readPages} from './storage.mjs';
 import {textFor,notesFor} from './records.mjs';
 import {hideWiki} from './rich-text.mjs';
+import {showShared,writtenNotes} from './location-notes.mjs';
 
 const words={ru:{notes:'Заметки ведущего',edit:'Изменить заметки',related:'Связанные локации'},uk:{notes:'Нотатки ведучого',edit:'Змінити нотатки',related:'Пов’язані локації'}};
 const enrich=(html,page)=>foundry.applications.ux.TextEditor.implementation.enrichHTML(foundry.utils.cleanHTML(html),{secrets:page.isOwner,relativeTo:page});
@@ -26,6 +27,8 @@ async function decorate(page,element) {
     if(record.uk.text){content.innerHTML=await enrich(textFor(record,language),page);hideWiki(content);}
   }
   const extra=document.createElement('div');extra.className='nw-journal-extra';
+  const map=page.parent.flags[ID].map.image,place={id:record.id,record};
+  showShared(extra,place,language,map);writtenNotes(extra,place,map,language);
   const notesPage=game.user.isGM?notes.get(record.id)?.find(item=>item.type==='text'):undefined;
   if(notesPage && record.notes) {
     const section=document.createElement('section'),title=document.createElement('h3'),edit=document.createElement('button'),body=document.createElement('div');

@@ -93,7 +93,8 @@ function paint(canvas,cells) {
 }
 export function renderFog(stage,map) {
   const fog=fogState(map);let canvas=stage.querySelector('.nw-fog');
-  if(!fog){canvas?.remove();stage.querySelector('.nw-territories')?.style.removeProperty('clip-path');stage.querySelector('.nw-fog-clip')?.remove();return;}
+  // An entirely explored map has nothing to cover and nothing to clip.
+  if(!fog || !game.user.isGM && fog.cells.every(byte=>byte===255)){canvas?.remove();stage.querySelector('.nw-territories')?.style.removeProperty('clip-path');stage.querySelector('.nw-fog-clip')?.remove();return;}
   if(!canvas){canvas=document.createElement('canvas');canvas.className='nw-fog';canvas.setAttribute('aria-hidden','true');canvas.dataset.gm=String(game.user.isGM);}
   if(canvas.dataset.key!==fog.key || !canvas.width){paint(canvas,fog.cells);canvas.dataset.key=fog.key;}
   // Drawings are rebuilt on every redraw: keep the fog above them.

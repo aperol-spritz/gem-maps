@@ -86,17 +86,22 @@ const pageName=record=>{
   return record.en && !record.omitEnglish?name+' ('+record.en+')':name;
 };
 function pageData(record) {
-  const {ru,uk,ownership,notes,notesUk,map,...point}=record;
-  return {name:pageName(record),content:ru?.text ?? '',ownership:ownership ?? {default:0},point:{...point,uk:{name:uk?.name ?? '',text:uk?.text ?? ''}}};
+  const {ru,uk,ownership,notes,notesUk,written,map,...point}=record;
+  return {written:written ?? {},name:pageName(record),content:ru?.text ?? '',ownership:ownership ?? {default:0},point:{...point,uk:{name:uk?.name ?? '',text:uk?.text ?? ''}}};
 }
 const newPage=(record,sort)=>{
   const data=pageData(record);
-  return {name:data.name,type:'text',sort,ownership:data.ownership,text:{format:1,content:data.content},flags:{[ID]:{point:data.point}}};
+  return {name:data.name,type:'text',sort,ownership:data.ownership,text:{format:1,content:data.content},flags:{[ID]:{point:data.point,...(Object.keys(data.written).length?{written:data.written}:{})}}};
 };
 // Notes are a separate closed page: opening a location never reveals them.
 const notesName=record=>pageName(record)+' — заметки ведущего';
 const notesPage=(record,sort)=>({name:notesName(record),type:'text',sort,title:{show:true,level:2},ownership:{default:0},text:{format:1,content:record.notes},flags:{[ID]:{notesFor:record.id,...(record.notesUk?{uk:record.notesUk}:{})}}});
 
+// What players have written about a location: one text for each of them.
+function writtenOn(flags) {
+  const own=Object.entries(flags.written ?? {}).filter(([user,html])=>/^\w{16}$/.test(user) && typeof html==='string' && html);
+  return own.length?{written:Object.fromEntries(own)}:{};
+}
 export function readPages(journal,map) {
   const points=new Map(),notes=new Map();
   for(const page of [...(journal?.pages ?? [])].sort((a,b)=>a.sort-b.sort)) {
@@ -107,7 +112,7 @@ export function readPages(journal,map) {
     if(!point.id || points.has(point.id))Object.assign(point,{id:'custom-'+page.id,custom:true});
     const suffix=' ('+point.en+')';
     const name=point.en && page.name.endsWith(suffix)?page.name.slice(0,-suffix.length):page.name;
-    points.set(point.id,{page,record:{...point,map,ru:{name,text:page.text?.content ?? ''},uk:{name:point.uk.name || name,text:point.uk.text},ownership:readOwnership(page)}});
+    points.set(point.id,{page,record:{...point,map,ru:{name,text:page.text?.content ?? ''},uk:{name:point.uk.name || name,text:point.uk.text},ownership:readOwnership(page),...writtenOn(flags)}});
   }
   if(game.user.isGM)for(const [id,{record}]of points) {
     const page=notes.get(id)?.find(page=>page.type==='text');
@@ -123,8 +128,11 @@ export function readSettings(journal) {
   return {...settings,ownership:readOwnership(journal)};
 }
 export const readMap=(journal,map)=>({...readSettings(journal),points:Object.fromEntries([...readPages(journal,map).points].map(([id,{record}])=>[id,record]))});
-export const locationPage=(map,id)=>readPages(mapJournal(map),map).points.get(id)?.page;
-export const notesPages=(map,id)=>readPages(mapJournal(map),map).notes.get(id) ?? [];
+const pagesWith=(map,test)=>(mapJournal(map)?.pages.filter(page=>page.flags?.[ID] && test(page.flags[ID],page)) ?? []).sort((a,b)=>a.sort-b.sort);
+const isNotes=flags=>typeof flags.notesFor==='string';
+// The same page as in readPages, found without reading all the others.
+export const locationPage=(map,id)=>pagesWith(map,flags=>!isNotes(flags) && flags.point?.id===id)[0] ?? pagesWith(map,(flags,page)=>!isNotes(flags) && flags.point && 'custom-'+page.id===id)[0];
+export const notesPages=(map,id)=>pagesWith(map,flags=>flags.notesFor===id);
 
 const settingsFlag=(map,{points,ownership,...settings})=>({version:1,image:map,...settings});
 // `attachments` carries further journal pages of a location, keyed by its ID.
@@ -141,7 +149,10 @@ export function pageChanges(page,before,after) {
   const old=pageData(before),next=pageData(after),changes={};
   if(old.name!==next.name)changes.name=next.name;
   if(old.content!==next.content)changes.text={format:1,content:next.content};
-  if(!same(old.point,next.point))changes.flags={[ID]:{point:replace(next.point)}};
+  const flags={};
+  if(!same(old.point,next.point))flags.point=replace(next.point);
+  if(!same(old.written,next.written))flags.written=replace(next.written);
+  if(Object.keys(flags).length)changes.flags={[ID]:flags};
   if(!same(old.ownership,next.ownership))changes.ownership=writeOwnership(page,next.ownership);
   return changes;
 }

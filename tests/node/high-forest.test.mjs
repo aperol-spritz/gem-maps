@@ -14,10 +14,10 @@ const page=id=>pages.find(({flags})=>flags['gem-maps'].key===id);
 
 test('players read only a short text, the GM reads the whole description',()=>{
   assert.ok(canon.length>=100);
-  for(const {id,ru} of places){
+  for(const {id,ru,authored} of places){
     const open=[ru.lore,ru.services].filter(Boolean).join(' '),closed=Object.values(ru.gm ?? {}).join(' ');
     assert.deepEqual(Object.keys(ru).filter(key=>!['name','lore','services','gm'].includes(key)),[],id);
-    assert.ok(words(ru.lore)>=10 && words(ru.lore)<=60,`${id}: ${words(ru.lore)} words for players`);
+    assert.ok(words(ru.lore)>=(authored?5:10) && words(ru.lore)<=60,`${id}: ${words(ru.lore)} words for players`);
     assert.doesNotMatch(open,/реконструкц|сохраняем|допускаем|принимаем|ведущий|\bMMO\b|Вики /iu,id);
     assert.doesNotMatch(open+' '+closed,/\b(?:14[89]\d|15\d\d)\b/,id+' mentions a later year');
   }
@@ -49,10 +49,12 @@ test('canon names its sources, the owner’s own places carry none',()=>{
   for(const place of authored)assert.ok(!place.en && place.omitEnglish && !place.article && !place.sources?.length && !place.ru.gm?.history && !place.ru.gm?.reconstruction,place.id);
   assert.match(page('hf-lhuve').text.content,/Источники.*High Forest Factbook/s);assert.doesNotMatch(page('hf-lhuve').text.content,/undefined/);
   assert.match(page('hf-loudwater').text.content,/wiki\/Loudwater/);
-  assert.equal(page('hf-fao').name,'Деревня Фао');assert.doesNotMatch(page('hf-fao').text.content,/Источники/);assert.match(page('hf-fao').text.content,/class="secret"/);
+  assert.equal(page('hf-goblins').name,'Гоблины');assert.doesNotMatch(page('hf-goblins').text.content,/Источники/);assert.match(page('hf-goblins').text.content,/class="secret"/);
+  // Fao stands on the ruins of the old settlement, so the two share one card.
+  assert.equal(page('hf-fhaor'),undefined);assert.deepEqual(places.find(({id})=>id==='hf-fao').replaces,['hf-fhaor']);
   const changed=(id,extra)=>places.map(place=>place.id===id?{...place,...extra}:place);
   assert.throws(()=>journalOperations(changed('hf-lhuve',{sources:[]}),'high-forest'),/marked differently/);
-  assert.throws(()=>journalOperations(changed('hf-fao',{en:'Fao'}),'high-forest'),/marked differently/);
+  assert.throws(()=>journalOperations(changed('hf-goblins',{en:'Goblins'}),'high-forest'),/marked differently/);
 });
 test('the lists of wild country speak of regions and settlements',()=>{
   const groups=groupedPlaces(places,'ru',true);

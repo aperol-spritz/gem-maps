@@ -43,8 +43,13 @@
 .nw-atlas .nw-pin { position:absolute; z-index:4; transform:translate(-50%,-50%); min-height:var(--nw-pin-size,34px); width:var(--nw-pin-size,34px); height:var(--nw-pin-size,34px); border:1px solid #fff9e7; outline:1px solid #2d1c16; padding:0; border-radius:50%; color:#fffdf2; background:var(--nw-pin-color,#a94328); box-shadow:0 2px 5px #000b; display:grid; place-content:center; font-size:calc(var(--nw-pin-size,34px) * .43); cursor:grab; }
 .nw-atlas .nw-pin[aria-pressed=true] { background:var(--nw-pin-color,#a94328); outline:1px solid #f5b83a; outline-offset:1px; }
 .nw-atlas .nw-historical { border-style:dashed; }
-.nw-atlas .nw-pin:hover { background:var(--nw-pin-color,#a94328); filter:brightness(1.12); transform:translate(-50%,-50%) scale(5); z-index:7; }
-.nw-atlas .nw-pin { transition:transform .13s ease,filter .13s ease; }
+/* A marker grows under a free pointer only: held or dragged, it shows its place. */
+.nw-atlas .nw-pin:hover { background:var(--nw-pin-color,#a94328); z-index:7; }
+.nw-atlas .nw-pin:hover:is(:not(:active),:has(>.nw-access-icon:active)) { transform:translate(-50%,-50%) scale(5); }
+.nw-atlas .nw-pin:active:not(:has(>.nw-access-icon:active))::after { content:""; position:absolute; inset:-200%; border-radius:50%; }
+.nw-stage[data-gesture=pin] .nw-pin { transition:none; transform:translate(-50%,-50%)!important; }
+.nw-stage[data-gesture=pin] .nw-pin:active .nw-access-icon { visibility:hidden; }
+.nw-atlas .nw-pin { transition:transform .13s ease; }
 .nw-atlas .nw-pin>:is(img,canvas) { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; border-radius:50%; pointer-events:none; }
 .nw-atlas .nw-pin.nw-animated:not(:hover)>img,.nw-atlas .nw-pin.nw-animated:hover>canvas { display:none; }
 .nw-atlas .nw-pin.nw-asset>i:not(.nw-access-icon) { visibility:hidden; }
@@ -58,7 +63,7 @@
 .nw-territories { z-index:1; }
 .nw-territories polygon { fill-opacity:var(--nw-region-opacity,.15); stroke-opacity:.8; stroke-width:1.8; pointer-events:all; cursor:pointer; transition:fill-opacity .12s,stroke-width .12s,stroke-opacity .12s; }
 .nw-territories polygon { stroke-dasharray:none; }
-.nw-territories polygon:hover,.nw-territories polygon:focus-visible,.nw-territories polygon.nw-region-active { fill-opacity:var(--nw-region-hover-opacity,.35); stroke-width:4.2; stroke-opacity:1; filter:drop-shadow(0 0 2px #fff1b5); outline:none; }
+.nw-territories polygon:hover,.nw-territories polygon:focus-visible,.nw-territories polygon.nw-region-active { fill-opacity:var(--nw-region-hover-opacity,.35); stroke-width:4.2; stroke-opacity:1; outline:none; }
 .nw-territory-labels { position:absolute; inset:0; pointer-events:none; z-index:3; }
 .nw-atlas .nw-region-label[data-draggable=true] { cursor:grab; touch-action:none; }
 .nw-atlas .nw-region-label[data-draggable=true]:active { cursor:grabbing; }
@@ -66,7 +71,7 @@
 .nw-region-label-preview { display:block; max-width:100%; padding:5px 8px; border:1px solid; border-radius:3px; overflow-wrap:anywhere; font:bold var(--nw-region-label-size,16px)/1.2 Georgia,serif; }
 .nw-atlas .nw-region-label { position:absolute; transform:translate(-50%,-50%); pointer-events:auto; min-height:0; padding:3px 6px; max-width:240px; border:1px solid #8c734f99; border-radius:3px; background:#fff1d1d9; color:#362817; font:bold var(--nw-region-label-size,16px)/1.2 Georgia,serif; box-shadow:0 1px 4px #0005; }
 .nw-captions { position:absolute; inset:0; z-index:3; pointer-events:none; container-type:inline-size; }
-.nw-captions span { position:absolute; white-space:pre; text-align:center; color:#fff; font-family:Georgia,serif; line-height:1.15; text-shadow:0 0 2px #1b130c,0 0 3px #1b130c,0 1px 4px #1b130c; }
+.nw-captions span { position:absolute; white-space:pre; text-align:center; color:#fff; font-family:Georgia,serif; line-height:1.15; -webkit-text-stroke:.2em #1b130cb8; paint-order:stroke fill; }
 .nw-editing-region .nw-region-label,.nw-drawing .nw-region-label,.nw-fogging .nw-region-label,.nw-measuring .nw-region-label,.nw-placing .nw-region-label { pointer-events:none; opacity:.4; }
 .nw-region-picker { position:absolute; z-index:30; width:280px; max-width:85%; max-height:300px; overflow:auto; padding:10px; background:#f2e4c7; border:1px solid #92764c; border-radius:4px; box-shadow:0 4px 14px #0007; display:grid; gap:5px; font:13px/1.4 Arial,sans-serif; }
 .nw-region-picker>div { display:flex; align-items:center; gap:8px; }
@@ -99,7 +104,9 @@
 .nw-atlas .nw-era { color:#755732; font-size:12px; margin:7px 0 10px; }
 .nw-atlas .nw-period { color:#655139; }
 .nw-atlas .nw-services { font-weight:600; }
-.nw-connections button { display:block; width:100%; text-align:start; border:0; border-radius:0; background:transparent; padding:4px 0; line-height:1.4; text-decoration:underline; text-decoration-color:#a88b5f77; text-underline-offset:3px; }
+.nw-connections { display:flex; flex-wrap:wrap; gap:5px; }
+.nw-connections h4 { flex:0 0 100%; }
+.nw-connections button { width:auto; max-width:100%; min-height:0; text-align:start; border:1px solid #a88b5f88; border-radius:12px; background:#fff8e455; padding:2px 9px; font-size:12px; line-height:1.4; }
 .nw-connections button:hover { background:#c3a36933; }
 .nw-atlas nav { display:grid; }
 .nw-atlas nav button { text-align:start; justify-content:flex-start; white-space:normal; line-height:1.4; padding:8px 5px; border:0; border-bottom:1px solid #9b805b33; border-radius:0; background:transparent; }
@@ -253,7 +260,7 @@
 .nw-atlas nav .nw-list-group:first-child { margin-top:6px; }
 /* Rich text of map journals: pages, notes and Foundry's editor. */
 .nw-rich-text { line-height:1.5; overflow-wrap:anywhere; }
-.nw-atlas article .nw-rich-text { max-height:46vh; overflow:auto; font-size:13px; }
+.nw-atlas article .nw-rich-text { font-size:13px; }
 .nw-atlas article .nw-rich-text p,.nw-public-reader .nw-rich-text p { white-space:normal; margin:0 0 8px; }
 .nw-rich-text h1,.nw-rich-text h2,.nw-rich-text h3,.nw-rich-text h4 { margin:10px 0 4px; border:0; color:#4a3320; font-size:1.08em; font-weight:700; }
 .nw-rich-text img,.nw-rich-text video { display:block; max-width:100%; height:auto; margin:6px auto; border:0; }
@@ -261,8 +268,27 @@
 /* Foundry colours links for dark sheets; on parchment they need a darker ink. */
 .nw-rich-text a:not(.content-link) { color:#7d3210; text-decoration-color:#7d321080; text-underline-offset:2px; }
 .nw-rich-text a:not(.content-link):hover { color:#a5410f; text-decoration-color:currentColor; text-shadow:none; }
-.nw-gm-notes { margin:10px 0; padding-top:8px; border-top:1px dashed #9b805b; }
-.nw-gm-notes h4 { margin:0 0 4px; }
+/* A card in layers: what players read, what they wrote, what only the GM knows. */
+.nw-atlas .nw-part-title { display:flex; align-items:center; gap:6px; margin:0 0 6px; font:600 11px/1.4 Arial,sans-serif; letter-spacing:.03em; color:#705535; }
+.nw-open-part { margin-top:10px; }
+.nw-shared-piece { display:flex; flex-direction:row-reverse; gap:6px; margin-top:6px; padding-left:8px; border-left:2px solid #248148; }
+.nw-shared-piece>.nw-rich-text { flex:1; min-width:0; }
+.nw-atlas .nw-shared-piece>button,.nw-journal-extra .nw-shared-piece>button { flex:0 0 22px; width:22px; height:22px; min-height:0; padding:0; font-size:11px; }
+.nw-written { margin:12px 0 0; padding-top:8px; border-top:1px dashed #9b805b; }
+.nw-written-entry { margin-bottom:8px; }
+.nw-written-entry>div:first-child { display:flex; align-items:center; gap:5px; font-size:12px; }
+.nw-written-entry strong { flex:1; }
+.nw-atlas .nw-written-entry button,.nw-journal-extra .nw-written-entry button { flex:0 0 22px; width:22px; height:22px; min-height:0; padding:0; font-size:11px; }
+.nw-access-panel { margin-top:8px; font:12px/1.4 Arial,sans-serif; }
+.nw-access-panel>summary { cursor:pointer; color:#5d452a; }
+.nw-access-panel>div { display:grid; gap:5px; padding:7px 0 2px; }
+.nw-access-panel label { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.2fr); align-items:center; gap:8px; }
+.nw-piece { position:relative; }
+.nw-atlas .nw-piece>[data-reveal] { float:right; width:24px; height:22px; min-height:0; margin:0 0 2px 6px; padding:0; font-size:11px; opacity:.55; }
+.nw-atlas .nw-piece>[data-reveal=open] { background:#248148; color:#fff; opacity:1; }
+.nw-atlas .nw-piece:hover>[data-reveal],.nw-atlas .nw-piece>[data-reveal]:focus-visible { opacity:1; }
+.nw-settings [data-marker-permissions] small { grid-column:1/-1; }
+.nw-gm-notes { margin:12px -6px 0; padding:9px 10px; border:1px solid #8a6a3f66; border-left:4px solid #8a3b2a; border-radius:4px; background:#6b4a2414; }
 .nw-atlas .nw-gm-notes h4 button { width:auto; min-height:0; padding:2px 0; border:0; background:transparent; font-size:12px; text-decoration:underline; text-underline-offset:3px; }
 .nw-wide-editor { width:min(620px,94vw); }
 .nw-editor-field { display:grid; gap:4px; }
@@ -270,8 +296,6 @@
 .nw-editor-field .ProseMirror { padding:8px 12px; }
 /* The dialog has its own save button; this one would only store a draft. */
 .nw-editor-field .editor-menu [data-action=save] { display:none; }
-/* Notes are read in full: the side panel scrolls, not a box inside it. */
-.nw-atlas article .nw-gm-notes .nw-rich-text { max-height:none; overflow:visible; }
 .nw-gm-reference h4 { font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
 .nw-gm-reference ul { margin:2px 0 6px; padding-left:18px; }
 .nw-gm-reference p { margin:4px 0 0; }

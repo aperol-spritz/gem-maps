@@ -1,5 +1,5 @@
 import {tr} from './i18n.mjs';
-import {ID,mapState,recordFor,patchPoint,updateMap,canEditLocation,editPublicLocation} from './state.mjs';
+import {ID,mapState,recordFor,patchPoint,updateMap,permission,canEditLocation,editPublicLocation} from './state.mjs';
 import {showFloatingDialog} from './window.mjs';
 import {textEditor} from './rich-text.mjs';
 import {locationPage} from './storage.mjs';
@@ -43,22 +43,56 @@ export function formDialog(title,body,save,{gmOnly=true}={}) {
   return {dialog,form,show:()=>showFloatingDialog(dialog)};
 }
 const colorFields='<div class="nw-colors"><input name="color" type="color"><input name="colorHex" pattern="#[0-9a-fA-F]{6}" required aria-label="Код цвета"></div>';
-export async function mapSettings(map,places=()=>[]) {
+export async function mapSettings(map) {
   const data=mapState(map);
   const ui=formDialog('Настройки карты',
-    '<label>Цвет значков по умолчанию'+colorFields+'</label><label>Размер значков, px<input name="size" type="number" min="12" max="96" required></label><fieldset data-permissions><legend>Доступ к карте</legend></fieldset><fieldset><legend>Доступ ко всем значкам</legend><label>Все игроки<select name="allMarkerAccess"><option value="">Не изменять</option><option value="0">Скрыть от игроков</option><option value="2">Просмотр</option><option value="3">Владение</option></select></label><small>Применяется ко всем значкам локаций на этой карте, включая скрытые и находящиеся вне кадра. Заменяет индивидуальные разрешения игроков. Территории и персонажи сохраняют свой доступ.</small></fieldset><button type="button" data-backup>Резервная копия карты</button>',
-    form=>updateMap(map,current=>{
-      Object.assign(current,{ownership:readOwnership(form),color:form.elements.color.value,size:Number(form.elements.size.value)});
-      const access=form.elements.allMarkerAccess.value;
-      if(access!==''){
-        const level=Number(access);if(![0,2,3].includes(level))throw Error('Неверный уровень доступа');
-        for(const place of places())current.points[place.id]={...(current.points[place.id] ?? recordFor(place,map)),ownership:{default:level}};
-      }
-    }));
+    '<label>Цвет значков по умолчанию'+colorFields+'</label><label>Размер значков, px<input name="size" type="number" min="12" max="96" required></label><button type="button" data-backup>Резервная копия карты</button>',
+    form=>updateMap(map,current=>{Object.assign(current,{color:form.elements.color.value,size:Number(form.elements.size.value)});}));
   ui.form.elements.color.value=data.color;ui.form.elements.size.value=data.size;
-  bindColor(ui.form);permissionFields(ui.form,data.ownership,false);
+  bindColor(ui.form);
   ui.form.querySelector('[data-backup]').onclick=()=>import('./backup.mjs').then(module=>{ui.dialog.close();module.openBackup(map);}).catch(error=>globalThis.ui.notifications.error(tr(error.message)));
   ui.show();
+}
+// Who opens the map and what they find on it: everyone at once or one by one.
+export function mapAccess(map,places) {
+  const data=mapState(map),markers=places(),players=game.users.filter(user=>!user.isGM);
+  const ui=formDialog('Доступ игроков','<fieldset data-permissions><legend>Доступ к карте</legend></fieldset><fieldset data-marker-permissions><legend>Доступ ко всем локациям</legend></fieldset><small>«Просмотр» — игрок читает карточку. «Владение» — ещё и пишет в ней свои записи. Заметки ведущего остаются закрытыми в обоих случаях. Выбор для всех игроков заменяет отдельные разрешения. Доступ к одной локации меняется в её карточке.</small>',
+    form=>updateMap(map,current=>{
+      current.ownership=readOwnership(form);
+      const everyone=form.elements.allMarkerAccess.value,own=[...form.querySelectorAll('[data-marker-user]')].filter(select=>select.value!=='');
+      if(everyone==='' && !own.length)return;
+      for(const place of markers) {
+        const record=current.points[place.id] ?? recordFor(place,map),ownership=everyone===''?{...record.ownership}:{default:Number(everyone)};
+        for(const select of own)if(select.value==='-1')delete ownership[select.dataset.markerUser];else ownership[select.dataset.markerUser]=Number(select.value);
+        current.points[place.id]={...record,ownership};
+      }
+    }));
+  permissionFields(ui.form,data.ownership,false);
+  const field=ui.form.querySelector('[data-marker-permissions]'),levels=[['Нет доступа',0],['Просмотр',2],['Владение',3]];
+  for(const [id,name]of [['default','Все игроки'],...players.map(user=>[user.id,user.name])]) {
+    const label=document.createElement('label'),select=document.createElement('select'),title=document.createElement('span');title.textContent=name;if(id!=='default')title.dataset.noTranslateText='';
+    select.add(new Option('Не изменять',''));if(id==='default')select.name='allMarkerAccess';else {select.dataset.markerUser=id;select.add(new Option('Как у всех',-1));}
+    for(const option of levels)select.add(new Option(...option));
+    label.append(title,select);
+    if(id!=='default') {
+      const own=markers.map(place=>permission(place.record?.ownership,game.users.get(id))),note=document.createElement('small');
+      note.textContent='Открыто: '+own.filter(level=>level>=2).length+' / '+markers.length;label.append(note);
+    }
+    field.append(label);
+  }
+  ui.show();
+}
+// The same for one location, right on its card; a choice is saved at once.
+export function accessFields(place,map,state) {
+  const panel=document.createElement('details'),title=document.createElement('summary'),body=document.createElement('div');panel.className='nw-access-panel';
+  title.textContent=state.access==='partial'?'Открыто:':{owner:'Владеют все игроки',view:'Видят все игроки',none:'Скрыто от игроков'}[state.access];
+  if(state.access==='partial'){const names=document.createElement('span');names.dataset.noTranslate='';names.textContent=' '+state.names.join(', ');title.append(names);}
+  body.dataset.permissions='';panel.append(title,body);permissionFields(panel,place.record?.ownership ?? {default:0},true);
+  body.onchange=()=>{
+    body.querySelectorAll('select').forEach(select=>{select.disabled=true;});
+    patchPoint(place,map,{ownership:readOwnership(panel)}).catch(error=>{globalThis.ui.notifications.error(tr(error.message));body.querySelectorAll('select').forEach(select=>{select.disabled=false;});});
+  };
+  return panel;
 }
 // Both languages use Foundry's own editor. The Russian text is the text of the
 // journal page itself, the Ukrainian one is kept beside it.

@@ -28,6 +28,8 @@ function point(v,key,map) {
   if(v.search!==undefined){if(!object(v.search))fail('неверная локация');result.search={ru:text(v.search.ru ?? ''),uk:text(v.search.uk ?? '')};}
   if(v.notes!==undefined)result.notes=html(v.notes);
   if(v.notesUk!==undefined)result.notesUk=html(v.notesUk);
+  if(v.revealed!==undefined){if(!Array.isArray(v.revealed)||v.revealed.length>500)fail('неверный список');result.revealed=v.revealed.map(piece=>{if(!object(piece))fail('неверное текстовое поле');return {ru:html(piece.ru),uk:html(piece.uk)};});}
+  if(v.written!==undefined){if(!object(v.written))fail('неверное текстовое поле');result.written=Object.fromEntries(Object.entries(v.written).filter(([user])=>/^\w{16}$/.test(user)).map(([user,note])=>[user,html(note)]));}
   if(v.area && !key.startsWith('area-'))fail('неверный идентификатор территории');
   if(v.shape!==undefined)result.shape=shape(v.shape);
   if(v.regionOrder!==undefined){result.regionOrder=number(v.regionOrder,-100,100);if(!Number.isInteger(result.regionOrder))fail('порядок должен быть целым числом');}

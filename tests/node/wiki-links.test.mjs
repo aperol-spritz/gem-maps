@@ -8,7 +8,7 @@ const places=[...await read('places'),...await read('underground')],history=awai
 const prose=html=>html.replace(/<ul>[\s\S]*<\/ul>/,''),links=html=>[...prose(html).matchAll(/<a href="([^"]+)"[^>]*>([^<]*)<\/a>/g)].map(([,url,name])=>({url,name}));
 test('the first mention of a canon name becomes a link',()=>{
   const link=(article,name)=>'<a href="'+wikiAddress(article)+'" target="_blank" rel="noopener noreferrer">'+name+'</a>';
-  assert.equal(linkNames('<p>Харраг был пиратом. Харрага боялись на Побережье Мечей.</p>','ru'),'<p>'+link('Harrag','Харраг')+' был пиратом. Харрага боялись на '+link('Sword_Coast','Побережье Мечей')+'.</p>');
+  assert.equal(linkNames('<p>Харраг был пиратом. Харрага боялись на Побережье Меча.</p>','ru'),'<p>'+link('Harrag','Харраг')+' был пиратом. Харрага боялись на '+link('Sword_Coast','Побережье Меча')+'.</p>');
   assert.equal(linkNames('<p>Гарраґ і Лен-джес.</p>','uk'),'<p>'+link('Harrag','Гарраґ')+' і '+link('Len-jes','Лен-джес')+'.</p>');
   const seen=new Set();linkNames('<p>Неверембер</p>','ru',seen);
   assert.equal(linkNames('<p>Неверембера ждут.</p>','ru',seen),'<p>Неверембера ждут.</p>');

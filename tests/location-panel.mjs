@@ -17,8 +17,9 @@ export async function locationPanel(page,report,server,screenshots){
  try{
   await select('castle');
   const card=atlas.locator('article'),title=card.locator('[data-open-journal]');
-  const layout=await card.evaluate(card=>{const r=card.getBoundingClientRect(),nav=card.parentElement.querySelector('nav').getBoundingClientRect(),style=getComputedStyle(card);return {border:parseFloat(style.borderTopWidth),bottom:r.bottom,navTop:nav.top,containsConnections:[...card.querySelectorAll('.nw-connections')].every(e=>{const b=e.getBoundingClientRect();return b.top>=r.top&&b.bottom<=r.bottom;})};});
-  assert.ok(layout.border>=1&&layout.containsConnections&&layout.navTop>=layout.bottom);
+  const layout=await card.evaluate(card=>{const r=card.getBoundingClientRect(),nav=card.parentElement.querySelector('nav').getBoundingClientRect(),style=getComputedStyle(card);return {border:parseFloat(style.borderTopWidth),bottom:r.bottom,navHeight:nav.height,containsConnections:[...card.querySelectorAll('.nw-connections')].every(e=>{const b=e.getBoundingClientRect();return b.top>=r.top&&b.bottom<=r.bottom;})};});
+  assert.ok(layout.border>=1&&layout.containsConnections&&layout.navHeight===0,'The list gives way to the open location');
+  await atlas.locator('[data-to-list]').click();assert.equal(await card.isVisible(),false);assert.equal(await atlas.locator('nav [data-list-place=castle]').isVisible(),true);await select('castle');
   const before=await title.evaluate(el=>getComputedStyle(el).boxShadow);await title.hover();await page.waitForTimeout(180);assert.notEqual(await title.evaluate(el=>getComputedStyle(el).boxShadow),before);
   await title.click();await page.waitForFunction(()=>[...foundry.applications.instances.values()].some(a=>a.rendered&&a.document?.documentName==='JournalEntry'));
   // Reopen the same already-rendered sheet after native atlas pointer events.
@@ -74,12 +75,35 @@ export async function locationPanel(page,report,server,screenshots){
   assert.match(readerText,/1451/);assert.doesNotMatch(readerText,/1490/,'The full description is for the GM');assert.doesNotMatch(readerText,/Реконструк|Реконструкц|сохраняем|2026-/);assert.equal(await reader.locator('.nw-card-access').count(),0);
   await reader.locator('.nw-public-reader button').last().click();
   const evidence=path.join(screenshots,'location-panel');await fs.mkdir(evidence,{recursive:true});
-  await atlas.locator('input[type=search]').fill('');
+  await select('castle');
   await atlas.screenshot({path:path.join(evidence,'selected-card.png')});
-  await atlas.locator('input[type=search]').fill('Castle Never');
   await eye.click({button:'right'});await waitForPoint(page,map,'castle','point.ownership.default===3');await shows(eye,'partial');
   await eye.dblclick();assert.equal(await settings.locator(`[data-user="${players[1]}"]`).inputValue(),'0');await settings.locator('[data-cancel]').click();
   await card.locator('[data-point-settings]').click();assert.equal(await settings.locator('[data-permissions]').count(),0);await settings.locator('[data-cancel]').click();
+  // A held marker shrinks back so that its place can be seen.
+  const pin=atlas.locator('.nw-pin[data-place=castle]'),scale=()=>pin.evaluate(el=>new DOMMatrix(getComputedStyle(el).transform).a),reaches=async(size,message)=>{for(let i=0;i<40 && Math.abs(await scale()-size)>.01;i++)await page.waitForTimeout(50);assert.ok(Math.abs(await scale()-size)<=.01,message);},box=await pin.boundingBox(),x=box.x+box.width*.35,y=box.y+box.height*.35;
+  await page.mouse.move(x,y);await reaches(5,'A marker grows under the pointer');
+  await page.mouse.down();await reaches(1,'A pressed marker is small');
+  await page.mouse.move(x+30,y+20,{steps:5});assert.equal(await scale(),1);const held=await pin.boundingBox();assert.ok(Math.abs(held.x+held.width/2-x-30)<3 && Math.abs(held.y+held.height/2-y-20)<3,'It stays right under the pointer');
+  await page.mouse.move(x,y,{steps:5});await page.mouse.up();await page.waitForTimeout(400);await page.mouse.move(5,5);
+  // Players write next to the text and learn the GM's notes piece by piece.
+  await select('castle');const mine=reader.locator('.nw-atlas article');
+  await reader.locator('.nw-atlas input[type=search]').fill('Castle Never');await reader.locator('[data-list-place=castle]').click();await mine.locator('.nw-summary').waitFor();
+  assert.equal(await mine.locator('[data-write-note]').count(),1,'The owner of a location may write');
+  const panel=card.locator('.nw-access-panel');await panel.locator('summary').click();
+  await panel.locator(`[data-user="${players[0]}"]`).selectOption('2');await mine.locator('[data-write-note]').waitFor({state:'detached'});
+  assert.equal(await card.locator('.nw-access-panel').getAttribute('open'),'','The panel stays open');
+  await panel.locator(`[data-user="${players[0]}"]`).selectOption('3');await mine.locator('[data-write-note]').click();
+  await reader.locator('.nw-settings prose-mirror .ProseMirror').first().waitFor();await reader.locator('.nw-settings .ProseMirror').first().click();await reader.keyboard.type('Стражник у ворот нас узнал.');
+  await reader.locator('.nw-settings [type=submit]').click();await reader.locator('.nw-settings').waitFor({state:'detached'});
+  await card.locator('.nw-written-entry',{hasText:'Стражник у ворот нас узнал.'}).waitFor();assert.match(await card.locator('.nw-written-entry').innerText(),/Panel Reader/);
+  assert.equal(await mine.locator('.nw-gm-notes,[data-reveal]').count(),0,'The owner still has no notes of the GM');
+  const piece=card.locator('.nw-gm-notes .nw-piece').first(),words=(await piece.innerText()).trim().slice(0,40);assert.doesNotMatch(await mine.innerText(),new RegExp(words.replace(/[^\p{L}\d ]/gu,'.')));
+  await piece.locator('[data-reveal=closed]').click();await mine.locator('.nw-shared-piece',{hasText:words}).waitFor();
+  await atlas.screenshot({path:path.join(evidence,'gm-shared-card.png')});await reader.locator('.nw-atlas').screenshot({path:path.join(evidence,'player-card.png')});
+  await card.locator('.nw-gm-notes [data-reveal=open]').click();await mine.locator('.nw-shared-piece').waitFor({state:'detached'});
+  await panel.locator(`[data-user="${players[0]}"]`).selectOption('-1');await waitForPoint(page,map,'castle','!Object.values(point.ownership).slice(1).includes(3)');
+  report.checks.push('marker-shrinks-while-held','open-location-hides-the-list','access-on-the-card','owner-writes-own-note-and-never-sees-the-GMs','notes-open-piece-by-piece');
   // The pin eye has the same independent gestures and must not select/drag it.
   const pinEye=atlas.locator('.nw-pin[data-place=castle] .nw-access-icon');await pinEye.dblclick();await settings.waitFor();await settings.locator('[data-cancel]').click();
   await reader.locator('.nw-atlas [data-open-journal]').click();await reader.locator('.nw-public-reader').waitFor();

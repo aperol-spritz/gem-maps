@@ -72,14 +72,22 @@ async function syncMapTexts(map) {
       if(notes && guide && textHash(notes)!==textHash(guide) && known(record.id,language,notes))stale.push([record.id,field,guide]);
     }
   }
-  if(stale.length)await updateMap(map,value=>{
+  // Two cards of an earlier version may have become one. The old page goes only
+  // when nobody has touched it in the world.
+  const merged=[...places.values()].flatMap(place=>place.replaces ?? []).filter(id=>{
+    const record=mapState(map).points[id];
+    return record && !record.custom && !record.written && !record.revealed?.length && !record.asset && !record.shape &&
+      [['ru',record.ru?.text],['uk',record.uk?.text],['ru',record.notes],['uk',record.notesUk]].every(([language,html])=>!html || known(id,language,html));
+  });
+  if(stale.length || merged.length)await updateMap(map,value=>{
+    for(const id of merged)delete value.points[id];
     for(const [id,part,text,search]of stale) {
       const point=value.points[id];
       if(part==='notes' || part==='notesUk'){point[part]=text;continue;}
       point[part].text=text;(point.search ??= {})[part]=search;
     }
   });
-  return new Set(stale.map(([id])=>id)).size;
+  return new Set([...stale.map(([id])=>id),...merged]).size;
 }
 // 0.22.0: maps move from one shared setting to journals, one page per location.
 // Each map is created in a single operation, so an interrupted start continues

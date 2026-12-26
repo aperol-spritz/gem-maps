@@ -102,6 +102,9 @@ export function isBlank(html) {
 export const textFor=(place,language)=>{
   return place[language]?.text || place[otherLanguage(language)]?.text || '';
 };
+// Pieces of the GM's notes that players have already learned.
+export const revealedFor=(place,language)=>(place.record?.revealed ?? place.revealed ?? []).map(piece=>piece[language] || piece[otherLanguage(language)]);
+export const samePiece=(a,b)=>['ru','uk'].some(language=>a[language] && b[language] && plainText(a[language])===plainText(b[language]));
 export const notesFor=(record,language)=>(language==='uk' && record?.notesUk) || record?.notes || '';
 const object=value=>value && typeof value==='object' && !Array.isArray(value);
 const string=value=>typeof value==='string'?value:'';
@@ -117,6 +120,7 @@ export function clean(source) {
     uk:{name:string(point.uk?.name),text:string(point.uk?.text)},search:{ru:string(point.search?.ru),uk:string(point.search?.uk)}});
   if(point.asset!==undefined && !validAsset(string(point.asset)))point.asset='';
   if(point.shape!=null && !(Array.isArray(point.shape.points) && point.shape.points.every(p=>Array.isArray(p) && p.length===2 && p.every(Number.isFinite))))point.shape=null;
+  if(point.revealed!==undefined)point.revealed=Array.isArray(point.revealed)?point.revealed.filter(object).map(piece=>({ru:string(piece.ru),uk:string(piece.uk)})).filter(piece=>piece.ru || piece.uk):[];
   for(const field of ['period','position','regionLabel'])if(point[field]!==undefined && !object(point[field]))delete point[field];
   return point;
 }

@@ -24,11 +24,12 @@ export function tr(text,language=uiLanguage()){
 }
 const sources=new WeakMap(),attributes=new WeakMap(),watched=new WeakMap();
 export function translateUI(root,language=uiLanguage()){
-  const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let node;
-  while((node=walker.nextNode())){
+  const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+  for(let node=root.nodeType===Node.TEXT_NODE?root:walker.nextNode();node;node=walker.nextNode()){
     if(node.parentElement?.closest('textarea,prose-mirror,script,style,nav,.nw-summary,.nw-period,.nw-era,.nw-position-status,.nw-services,.nw-organizations p,.nw-region-label,.nw-region-label-preview,.nw-character,.nw-public-reader p,[data-no-translate]') || node.parentElement?.hasAttribute('data-no-translate-text'))continue;
     const before=sources.get(node),source=before && node.data===before.last?before.source:node.data,value=tr(source,language);sources.set(node,{source,last:value});if(node.data!==value)node.data=value;
   }
+  if(root.nodeType!==Node.ELEMENT_NODE)return;
   for(const el of [root,...root.querySelectorAll('[title],[aria-label],[placeholder]')])for(const key of ['title','aria-label','placeholder'])if(el.hasAttribute(key)){
     const data=attributes.get(el) ?? {},before=data[key],current=el.getAttribute(key),source=before && current===before.last?before.source:current,value=tr(source,language);data[key]={source,last:value};attributes.set(el,data);if(current!==value)el.setAttribute(key,value);
   }
@@ -36,7 +37,12 @@ export function translateUI(root,language=uiLanguage()){
 export function watchUI(root,getLanguage=uiLanguage){
   if(watched.has(root))return watched.get(root);
   let pending=false;const apply=()=>{if(pending)return;pending=true;queueMicrotask(()=>{pending=false;if(root.isConnected)translateUI(root,getLanguage());});};
-  const observer=new MutationObserver(apply);observer.observe(root,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['title','aria-label','placeholder']});
+  // A counter that ticks while the map moves must not cost a walk through the whole window.
+  const observer=new MutationObserver(records=>{
+    const parts=new Set();
+    for(const {type,target,addedNodes}of records)if(type==='childList')addedNodes.forEach(node=>parts.add(node));else parts.add(target);
+    for(const part of parts)if(root.contains(part) && (part.nodeType===Node.TEXT_NODE || part.nodeType===Node.ELEMENT_NODE))translateUI(part,getLanguage());
+  });observer.observe(root,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['title','aria-label','placeholder']});
   // The language is a client setting: Foundry reports it through this hook only.
   const hook=Hooks.on('clientSettingChanged',key=>{if(key===ID+'.language')apply();});
   const stop=()=>{observer.disconnect();Hooks.off('clientSettingChanged',hook);watched.delete(root);};watched.set(root,stop);root.addEventListener('close',stop,{once:true});apply();return stop;

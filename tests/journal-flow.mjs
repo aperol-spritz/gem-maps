@@ -40,7 +40,7 @@ export async function journalFlow({gm,atlas,open,login,server,shot,keyM,report,O
   await gm.evaluate(async()=>{for(const app of foundry.applications.instances.values())if(app.document?.documentName==='JournalEntry')await app.close();});report.checks.push('heading-opens-journal-page');
 
   // Own location: created on the map with notes, edited, deleted with its pages.
-  await atlas.locator('[data-add]').click();const box=await atlas.locator('.nw-stage').boundingBox();await gm.mouse.click(box.x+box.width*.9,box.y+box.height*.9);
+  await atlas.locator('[data-to-list]').click();await atlas.locator('[data-add]').click();const box=await atlas.locator('.nw-stage').boundingBox();await gm.mouse.click(box.x+box.width*.9,box.y+box.height*.9);
   const own=gm.locator('.nw-custom-editor');await own.locator('[name=name]').fill('Лавка алхимика');await own.locator('prose-mirror.active').waitFor();await own.locator('.ProseMirror').click();await gm.keyboard.type('Хозяин — шпион');await shot(gm,'gm-own-location');
   await own.locator('[type=submit]').click();await own.waitFor({state:'detached'});
   const created=Object.values((await state(gm)).points).find(p=>p.ru.name==='Лавка алхимика');assert.equal(created.notes,'<p>Хозяин — шпион</p>');assert.deepEqual(created.ownership,{default:0});

@@ -28,7 +28,7 @@ export async function cityFlow({gm,player,shot,report}) {
   await gm.waitForTimeout(500);await shot(gm,'gm-everlund');
   await gm.locator('.nw-atlas [data-list-place=ev-red-house]').click();
   assert.equal(await gm.locator('.nw-atlas article h3 [data-open-journal]').innerText(),'Красный дом');{const notes=await gm.locator('.nw-atlas article .nw-gm-notes').innerText();assert.match(notes,/Описание/);assert.doesNotMatch(notes,/История|Реконструкция|Источники/,'The owner’s place has nothing but a description');}
-  await gm.locator('.nw-atlas [data-list-place=ev-moongleam]').click();await gm.locator('.nw-atlas article .nw-gm-notes',{hasText:'Реконструкция для 1479'}).waitFor();
+  await gm.locator('.nw-atlas [data-to-list]').click();await gm.locator('.nw-atlas [data-list-place=ev-moongleam]').click();await gm.locator('.nw-atlas article .nw-gm-notes',{hasText:'Реконструкция для 1479'}).waitFor();
   assert.match(await gm.locator('.nw-atlas article .nw-gm-notes').innerText(),/1479/);await shot(gm,'gm-everlund-card');
   await gm.locator('.nw-atlas [data-lang=uk]').click();await gm.waitForFunction(()=>[...document.querySelectorAll('.nw-captions span')].some(el=>el.textContent==='вулиця Алустріель'));
   await gm.locator('.nw-atlas [data-lang=ru]').click();await gm.waitForFunction(()=>[...document.querySelectorAll('.nw-captions span')].some(el=>el.textContent==='улица Алустриэль'));
@@ -56,6 +56,7 @@ export async function cityFlow({gm,player,shot,report}) {
   // An opened place shows players only what is obvious; the full description is for the GM.
   const armory=level=>gm.evaluate(async({MAP,level})=>{const {updateMap}=await import('/modules/gem-maps/state.mjs');await updateMap(MAP,map=>{map.points['hf-dlardrageth-armory'].ownership={default:level};});},{MAP:FOREST,level});
   await armory(2);await player.locator('.nw-atlas .nw-pin').first().waitFor();
+  await gm.locator('.nw-atlas [data-to-list]').click();
   for(const page of [player,gm])await page.locator('.nw-atlas [data-list-place=hf-dlardrageth-armory]').click();
   for(const page of [player,gm])await page.waitForFunction(()=>/каменная арка/.test(document.querySelector('.nw-atlas article')?.innerText));
   const cards=await Promise.all([player,gm].map(page=>page.locator('.nw-atlas article').innerText()));

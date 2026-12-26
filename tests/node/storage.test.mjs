@@ -1,9 +1,9 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {fakeFoundry} from './fake-journals.mjs';
-import {mapState,updateMap,accessiblePlaces,removePoint,patchPoint,fillJournal} from '../../state.mjs';
+import {revealPiece,mapState,updateMap,accessiblePlaces,removePoint,patchPoint,fillJournal} from '../../state.mjs';
 import {mapJournal,readOwnership} from '../../storage.mjs';
-import {convertRecord,clean} from '../../records.mjs';
+import {convertRecord,clean,revealedFor} from '../../records.mjs';
 const ID='gem-maps',MAP='modules/gem-maps/assets/neverwinter.webp';
 const gm={id:'gm',isGM:true},alice={id:'alice',name:'Alice'},users=[gm,alice];
 const point=(id,extra={})=>({id,custom:true,x:10,y:20,en:'',category:'inn',aliases:[],related:[],ownership:{default:0},ru:{name:id,text:'<p>'+id+'</p>'},uk:{name:id,text:''},...extra});
@@ -84,4 +84,14 @@ test('a newer module corrects a position only where the world did not change it'
   world();await fillJournal([bundled('a'),bundled('b')],MAP);await patchPoint({id:'b'},MAP,{x:55});
   const next=[bundled('a',{x:70}),bundled('b',{x:70,y:30})];await fillJournal(next,MAP);const {a,b}=mapState(MAP).points;
   assert.equal(a.x,70);assert.equal(b.x,55);assert.equal(b.y,30);
+});
+test('pieces opened to players and their own notes survive every other change',async()=>{
+  world();const user='abcdefgh12345678',piece={ru:'<p>Под полом <a href="https://example.com">склеп</a>.</p>',uk:'<p>Під підлогою склеп.</p>'};
+  await updateMap(MAP,map=>{map.points.a=point('a',{notes:'<p>Секрет</p>',written:{[user]:'<p>Запись</p>'}});});
+  await revealPiece({id:'a'},MAP,piece,true);await revealPiece({id:'a'},MAP,piece,true);await patchPoint({id:'a'},MAP,{x:44});
+  game.user=alice;const saved=mapState(MAP).points.a;game.user=gm;
+  assert.equal(saved.revealed.length,1,'Opening twice shows it once');assert.equal(saved.notes,undefined);assert.deepEqual(saved.written,{[user]:'<p>Запись</p>'});
+  assert.deepEqual(revealedFor({record:saved},'uk'),[piece.uk]);assert.deepEqual(revealedFor({record:{revealed:[{ru:'<p>а</p>',uk:''}]}},'uk'),['<p>а</p>']);
+  await revealPiece({id:'a'},MAP,{ru:'<p>Под полом склеп.</p>',uk:''},false);assert.equal(mapState(MAP).points.a.revealed.length,0,'Links do not matter');
+  await updateMap(MAP,map=>{map.points.a.written={};});assert.equal(mapState(MAP).points.a.written,undefined);
 });

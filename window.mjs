@@ -120,13 +120,22 @@ export function configureMap(viewport, stage, image, output, saved) {
     const rect=stage.getBoundingClientRect();
     return [(clientX-rect.left)/rect.width,(clientY-rect.top)/rect.height];
   }
-  function layout(anchor=center, screen=[viewport.clientWidth/2,viewport.clientHeight/2]) {
-    if (!image.naturalWidth || !viewport.clientWidth || !viewport.clientHeight) return;
+  // Where the sheet lies at the present zoom when `anchor` is kept under `screen`.
+  function frame(anchor,screen) {
     const fit=Math.min(viewport.clientWidth/image.naturalWidth,viewport.clientHeight/image.naturalHeight);
     const width=image.naturalWidth*fit*zoom, height=image.naturalHeight*fit*zoom;
     const spaceWidth=Math.max(width,viewport.clientWidth), spaceHeight=Math.max(height,viewport.clientHeight);
+    return {width,height,spaceWidth,spaceHeight,left:(spaceWidth-width)/2,top:(spaceHeight-height)/2};
+  }
+  let shown=null,stretched=null,settling,settledAt=0,cost=0;
+  function layout(anchor=center, screen=[viewport.clientWidth/2,viewport.clientHeight/2]) {
+    clearTimeout(settling);stretched=null;
+    if (!image.naturalWidth || !viewport.clientWidth || !viewport.clientHeight) return;
+    const started=settledAt=performance.now();
+    requestAnimationFrame(()=>setTimeout(()=>{cost=performance.now()-started;}));
+    const next=shown=frame(anchor,screen),{width,height,spaceWidth,spaceHeight,left,top}=next;
     Object.assign(space.style,{width:spaceWidth+'px',height:spaceHeight+'px'});
-    Object.assign(stage.style,{width:width+'px',height:height+'px',left:(spaceWidth-width)/2+'px',top:(spaceHeight-height)/2+'px'});
+    Object.assign(stage.style,{width:width+'px',height:height+'px',left:left+'px',top:top+'px',transform:''});
     // Marker sizes go before the first measurement, so one layout is enough.
     refreshPins();
     viewport.scrollLeft=stage.offsetLeft+anchor[0]*width-screen[0];
@@ -136,17 +145,33 @@ export function configureMap(viewport, stage, image, output, saved) {
     ready=true;
     changed();
   }
-  function changeZoom(value,clientX,clientY) {
+  function changeZoom(value,clientX,clientY,smooth=false) {
     if (!ready) return;
     const rect=viewport.getBoundingClientRect();
     const x=clientX ?? rect.left+viewport.clientWidth/2;
     const y=clientY ?? rect.top+viewport.clientHeight/2;
     const anchor=positionAt(x,y);
     zoom=Math.max(.5,Math.min(6,value));
-    layout(anchor,[x-rect.left,y-rect.top]);
+    const screen=[x-rect.left,y-rect.top];
+    if(smooth && shown && performance.now()-settledAt<Math.max(160,Math.min(600,cost*5)))stretch(anchor,screen);
+    else layout(anchor,screen);
   }
+  // Laying out a sheet with a hundred markers for every step of the wheel is slow.
+  // Between two layouts the picture is stretched to the very same place.
+  function stretch(anchor,screen) {
+    const next=frame(anchor,screen),limit=(value,max)=>Math.max(0,Math.min(max,value));
+    const x=next.left-limit(next.left+anchor[0]*next.width-screen[0],next.spaceWidth-viewport.clientWidth);
+    const y=next.top-limit(next.top+anchor[1]*next.height-screen[1],next.spaceHeight-viewport.clientHeight);
+    stage.style.transformOrigin='0 0';
+    stage.style.transform='translate('+(x-shown.left+viewport.scrollLeft)+'px,'+(y-shown.top+viewport.scrollTop)+'px) scale('+next.width/shown.width+')';
+    center=[(viewport.clientWidth/2-x)/next.width,(viewport.clientHeight/2-y)/next.height];
+    output.textContent=Math.round(zoom*100)+'%';
+    stretched={anchor,screen};clearTimeout(settling);settling=setTimeout(settle,120);
+  }
+  function settle(){if(stretched)layout(stretched.anchor,stretched.screen);}
+  viewport.addEventListener('pointerdown',settle,true);
   let wheel=null,wheelFrame=null;
-  function applyWheel(){wheelFrame=null;if(!wheel)return;const {factor,x,y}=wheel;wheel=null;changeZoom(zoom*factor,x,y);}
+  function applyWheel(){wheelFrame=null;if(!wheel)return;const {factor,x,y}=wheel;wheel=null;changeZoom(zoom*factor,x,y,true);}
   viewport.addEventListener('wheel',event=>{
     event.preventDefault();
     event.stopPropagation();
@@ -182,7 +207,7 @@ export function configureMap(viewport, stage, image, output, saved) {
     };
   };
   viewport.onscroll=()=>{
-    if(ready) {
+    if(ready && !stretched) {
       const rect=viewport.getBoundingClientRect();
       center=positionAt(rect.left+viewport.clientWidth/2,rect.top+viewport.clientHeight/2);
       changed();
@@ -206,6 +231,6 @@ export function configureMap(viewport, stage, image, output, saved) {
       layout(view.center);
     },
     point:(x,y)=>positionAt(x,y).map(v=>v*100),
-    destroy:()=>{observer.disconnect();if(notification)cancelAnimationFrame(notification);if(wheelFrame)cancelAnimationFrame(wheelFrame);}
+    destroy:()=>{observer.disconnect();clearTimeout(settling);if(notification)cancelAnimationFrame(notification);if(wheelFrame)cancelAnimationFrame(wheelFrame);}
   };
 }

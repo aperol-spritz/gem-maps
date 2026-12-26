@@ -1,8 +1,8 @@
 import {ID} from './id.mjs';
 import {layerMap,currentLayer,CITY_MAP} from './layers.mjs';
 import {defaultMaps} from './defaults.mjs';
-import {mapJournal,readMap,readSettings,readPages,writeMap,pageChanges} from './storage.mjs';
-import {pageText,searchWords,guideText,textHash} from './records.mjs';
+import {mapJournal,readMap,readSettings,readPages,writeMap,pageChanges,locationPage} from './storage.mjs';
+import {pageText,searchWords,guideText,textHash,samePiece} from './records.mjs';
 import {groupedPlaces} from './list-groups.mjs';
 export {ID};
 export const BUNDLED_MAP=CITY_MAP;
@@ -158,6 +158,26 @@ export function editPublicLocation(place,map,patch) {
     const record=current.points[place.id] ?? recordFor(place,map),{ru,uk,...rest}=patch;
     current.points[place.id]={...record,...copy(rest),ru:{...record.ru,...ru},uk:{...record.uk,...uk}};
   });
+}
+// Opens a piece of the GM's notes to players, or takes it back. The notes stay
+// where they are: players receive a copy of this piece only.
+export function revealPiece(place,map,piece,show) {
+  return updateMap(map,current=>{
+    const record=current.points[place.id] ??= recordFor(place,map),rest=(record.revealed ?? []).filter(known=>!samePiece(known,piece));
+    record.revealed=show?[...rest,copy(piece)]:rest;
+  });
+}
+// Owners of a location write next to its text, each in a note of their own.
+export const canWrite=(place,map)=>canViewMap(map) && permission(place.record?.ownership)>=3;
+export async function saveNote(place,map,html,user=game.user.id) {
+  if(!canWrite(place,map) || user!==game.user.id && !game.user.isGM)throw Error('Нет владения этой локацией');
+  if(typeof html!=='string' || html.length>200000)throw Error('Неверный публичный текст');
+  if(game.user.isGM && !locationPage(map,place.id))await patchPoint(place,map,{});
+  const page=locationPage(map,place.id);
+  if(!page?.isOwner)throw Error('Нет владения этой локацией');
+  const {[user]:_,...others}=page.flags[ID].written ?? {};
+  // Another player may be writing at the same time: a note is added on its own.
+  await page.update({flags:{[ID]:{written:html?{[user]:html}:foundry.data.operators.ForcedReplacement.create(others)}}});
 }
 export async function movePoint(place,map,x,y) {
   if(!canViewMap(map) || !canMove(place)) throw Error('Нет права перемещать эту точку');

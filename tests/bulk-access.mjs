@@ -11,7 +11,7 @@ export async function bulkAccess(page,report){
  await page.evaluate(async({map,id})=>{const {updateMap,recordFor}=await import('/modules/gem-maps/state.mjs'),place=(await (await fetch('/modules/gem-maps/data/places.json')).json()).find(p=>p.id===id);await updateMap(map,current=>{current.points[id]={...recordFor(place,map),ownership:{default:0,fixturePlayer0000:3}};});},{map,id:ids[0]});
  for(const [level,badge] of [['2','view'],['3','owner'],['0','none']]){
   await atlas.locator('input[type=search]').fill('Castle Never');
-  await atlas.locator('[data-settings]').click();assert.equal(await settings.locator('[name=allMarkerAccess]').inputValue(),'');
+  await atlas.locator('[data-map-access]').click();assert.equal(await settings.locator('[name=allMarkerAccess]').inputValue(),'');
   await settings.locator('[name=allMarkerAccess]').selectOption(level);await settings.locator('[type=submit]').click();await settings.waitFor({state:'detached'});
   const value=await readMap(page,map),actual={records:ids.map(id=>value.points[id].ownership),others:await others(),ownership:value.ownership};
   for(const grants of actual.records)assert.deepEqual(grants,{default:Number(level)});
@@ -21,9 +21,19 @@ export async function bulkAccess(page,report){
  }
  await atlas.locator('[data-close]').click();await atlas.waitFor({state:'detached'});await page.locator('body').click({position:{x:500,y:20}});await page.keyboard.press('KeyM');await atlas.waitFor();
  assert.equal(await atlas.locator('.nw-access-icon').first().getAttribute('data-access'),'none');
- await atlas.locator('[data-settings]').click();await settings.locator('[name=allMarkerAccess]').selectOption('2');await settings.locator('[data-cancel]').click();
+ // One player may know more than the others; everybody else keeps their access.
+ const player=await page.evaluate(async()=>(await User.create({name:'Bulk Scout',role:CONST.USER_ROLES.PLAYER})).id);
+ try{
+  await atlas.locator('[data-map-access]').click();await settings.locator(`[data-marker-user="${player}"]`).selectOption('3');await settings.locator('[type=submit]').click();await settings.waitFor({state:'detached'});
+  let points=(await readMap(page,map)).points;for(const id of ids)assert.deepEqual(points[id].ownership,{default:0,[player]:3});
+  await atlas.locator('.nw-access-icon[data-access=partial]').first().waitFor();
+  await atlas.locator('[data-map-access]').click();assert.match(await settings.locator('[data-marker-permissions]').innerText(),new RegExp(ids.length+' / '));await settings.locator(`[data-marker-user="${player}"]`).selectOption('-1');await settings.locator('[type=submit]').click();await settings.waitFor({state:'detached'});
+  points=(await readMap(page,map)).points;for(const id of ids)assert.deepEqual(points[id].ownership,{default:0});
+ }finally{await page.evaluate(id=>game.users.get(id)?.delete(),player);}
+ await atlas.locator('.nw-access-icon[data-access=none]').first().waitFor();
+ await atlas.locator('[data-map-access]').click();await settings.locator('[name=allMarkerAccess]').selectOption('2');await settings.locator('[data-cancel]').click();
  assert.equal(await atlas.locator('.nw-access-icon').first().getAttribute('data-access'),'none');
  await replaceMap(page,map,original);
  await atlas.locator('[data-close]').click();
- report.checks.push('bulk-marker-view-owner-hide-including-filtered-out-pins','bulk-replaces-individual-grants','bulk-preserves-other-maps-and-map-permissions','bulk-access-persists-and-cancel-does-not-apply');
+ report.checks.push('bulk-marker-view-owner-hide-including-filtered-out-pins','bulk-replaces-individual-grants','bulk-preserves-other-maps-and-map-permissions','one-player-gets-every-marker-and-loses-it-again','bulk-access-persists-and-cancel-does-not-apply');
 }
