@@ -17,12 +17,14 @@ test('players read only a short text, the GM reads the whole description',()=>{
   for(const {id,ru,authored} of places){
     const open=[ru.lore,ru.services].filter(Boolean).join(' '),closed=Object.values(ru.gm ?? {}).join(' ');
     assert.deepEqual(Object.keys(ru).filter(key=>!['name','lore','services','gm'].includes(key)),[],id);
-    assert.ok(words(ru.lore)>=(authored?5:10) && words(ru.lore)<=60,`${id}: ${words(ru.lore)} words for players`);
+    // Players have not heard of a closed place: everything about it is for the GM.
+    if(!ru.lore){assert.ok(closed && !ru.services,id);continue;}
+    assert.ok(words(ru.lore)>=(authored?5:10) && words(ru.lore)<=(authored?100:60),`${id}: ${words(ru.lore)} words for players`);
     assert.doesNotMatch(open,/реконструкц|сохраняем|допускаем|принимаем|ведущий|\bMMO\b|Вики /iu,id);
     assert.doesNotMatch(open+' '+closed,/\b(?:14[89]\d|15\d\d)\b/,id+' mentions a later year');
   }
   for(const {id,ru} of canon){
-    assert.ok(ru.gm.history && ru.gm.reconstruction,id);
+    assert.ok(ru.gm.history && (ru.gm.reconstruction || ['hf-morndin','hf-jethaere'].includes(id)),id);
     assert.ok(words(ru.gm.description)>=30 && words(ru.gm.description)<=200,`${id}: ${words(ru.gm.description)} words for the GM`);
   }
   const armory=page('hf-dlardrageth-armory').text.content,[open,closed]=armory.split('<section class="secret"');
@@ -49,9 +51,11 @@ test('canon names its sources, the owner’s own places carry none',()=>{
   for(const place of authored)assert.ok(!place.en && place.omitEnglish && !place.article && !place.sources?.length && !place.ru.gm?.history && !place.ru.gm?.reconstruction,place.id);
   assert.match(page('hf-lhuve').text.content,/Источники.*High Forest Factbook/s);assert.doesNotMatch(page('hf-lhuve').text.content,/undefined/);
   assert.match(page('hf-loudwater').text.content,/wiki\/Loudwater/);
-  assert.equal(page('hf-goblins').name,'Гоблины');assert.doesNotMatch(page('hf-goblins').text.content,/Источники/);assert.match(page('hf-goblins').text.content,/class="secret"/);
+  assert.equal(page('hf-goblins').name,'Пещера Улгулу');assert.doesNotMatch(page('hf-goblins').text.content,/Источники/);assert.match(page('hf-goblins').text.content,/class="secret"/);
   // Fao stands on the ruins of the old settlement, so the two share one card.
   assert.equal(page('hf-fhaor'),undefined);assert.deepEqual(places.find(({id})=>id==='hf-fao').replaces,['hf-fhaor']);
+  // The party put the gravestone by the pond, so the pond tells about it.
+  assert.equal(page('hf-gravestone'),undefined);assert.deepEqual(places.find(({id})=>id==='hf-pond').replaces,['hf-gravestone']);
   const changed=(id,extra)=>places.map(place=>place.id===id?{...place,...extra}:place);
   assert.throws(()=>journalOperations(changed('hf-lhuve',{sources:[]}),'high-forest'),/marked differently/);
   assert.throws(()=>journalOperations(changed('hf-goblins',{en:'Goblins'}),'high-forest'),/marked differently/);

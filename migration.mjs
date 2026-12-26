@@ -67,7 +67,7 @@ async function syncMapTexts(map) {
     if(!place || record.custom)continue;
     for(const language of ['ru','uk']) {
       const current=pageText(place,language),saved=record[language]?.text ?? '';
-      if(saved && textHash(saved)!==textHash(current) && known(record.id,language,saved))stale.push([record.id,language,current,searchWords(place[language])]);
+      if(textHash(saved)!==textHash(current) && known(record.id,language,saved))stale.push([record.id,language,current,searchWords(place[language])]);
       const guide=guideText(place,language),field=language==='uk'?'notesUk':'notes',notes=record[field];
       if(notes && guide && textHash(notes)!==textHash(guide) && known(record.id,language,notes))stale.push([record.id,field,guide]);
     }

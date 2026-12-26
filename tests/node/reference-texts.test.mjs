@@ -71,3 +71,7 @@ test('GM notes are plain statements: no plot hooks and no remarks about the text
     for(const text of [local.lore,local.gm.description,local.services ?? '',local.gm.history,local.gm.reconstruction ?? '']){assert.doesNotMatch(text,remark,item.id+' '+language);assert.equal(text,text.trim(),item.id);}
   }
 });
+test('an empty page of a closed place counts as untouched until its text comes',()=>{
+  const closed=place({ru:{name:'Пещера',lore:'',gm:{description:'Логово.'}},uk:{name:'Печера'}}),known=knownTexts(addPlaces(emptyHistory(),[closed]));
+  assert.ok(known('inn','ru',''));assert.ok(!known('inn','uk',''));assert.ok(!knownTexts(addPlaces(emptyHistory(),[place()]))('inn','ru',''));
+});

@@ -37,7 +37,7 @@ for(const place of places) {
   for(const source of place.sources ?? []) {
     if(source.url!==undefined && new URL(source.url).protocol!=='https:' || !source.label) throw Error('Invalid source: '+place.id);
   }
-  for(const language of ['ru','uk']) if(!place[language]?.name || languages.includes(language) && !place[language].lore) throw Error('Incomplete place: '+place.id);
+  for(const language of ['ru','uk']) if(!place[language]?.name || languages.includes(language) && !place[language].lore && !place[language].gm) throw Error('Incomplete place: '+place.id);
   // A place of the owner's own setting must not look like canon. Canon is known by
   // its wiki article or, when the wiki has none, by the book that tells about it.
   if(place.authored ? place.en || place.article || place.sources?.length : !place.article && !place.sources?.length || !place.en && !place.omitEnglish) throw Error('Canon and authored places are marked differently: '+place.id);

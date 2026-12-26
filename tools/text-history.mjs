@@ -15,6 +15,8 @@ export function addPlaces(history,places) {
     const hashes=new Set(history.places[place.id]?.[language] ?? []);
     for(const field of fields)if(typeof local[field]==='string' && local[field].trim())hashes.add(textHash(paragraph(local[field])));
     if(composeText(local,language)){hashes.add(textHash(composeText(local,language)));hashes.add(textHash(pageText(place,language)));}
+    // A place players know nothing about yet: its page is empty until a text comes.
+    else if(local.gm)hashes.add(textHash(''));
     const guide=local.gm && guideText(place,language);if(guide)hashes.add(textHash(guide));
     (history.places[place.id] ??= {})[language]=[...hashes].sort();
   }
