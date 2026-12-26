@@ -134,6 +134,9 @@ try {
   const manager=gm.locator('.nw-territory-manager');await manager.locator('[data-new-region]').filter({hasText:'Создать территорию'}).waitFor();
   await atlas.locator('[data-lang=uk]').click();await manager.locator('[data-new-region]').filter({hasText:'Створити територію'}).waitFor({timeout:3000});
   await atlas.locator('[data-lang=ru]').click();await manager.locator('[data-dialog-close]').click();report.checks.push('open-dialog-follows-language');
+  // Every marker has a drawing or its own picture, also the places of the GM and those edited by hand.
+  const looks=await atlas.locator('.nw-pin').evaluateAll(pins=>pins.map(pin=>({id:pin.dataset.place,ok:pin.classList.contains('nw-drawn')?pin.style.backgroundImage.startsWith('url("data:image/svg+xml'):!!pin.querySelector('img')})));
+  assert.ok(looks.length);assert.deepEqual(looks.filter(look=>!look.ok),[]);assert.ok(await atlas.locator('.nw-stage>img').count());report.checks.push('every-marker-has-a-drawing');report.markers=looks.length;
   await shot(gm,'gm-map');
   // An empty character list explains itself.
   await atlas.locator('[data-characters]').click();await gm.locator('[data-character-hint]').waitFor();await shot(gm,'gm-characters');

@@ -95,3 +95,11 @@ test('pieces opened to players and their own notes survive every other change',a
   await revealPiece({id:'a'},MAP,{ru:'<p>Под полом склеп.</p>',uk:''},false);assert.equal(mapState(MAP).points.a.revealed.length,0,'Links do not matter');
   await updateMap(MAP,map=>{map.points.a.written={};});assert.equal(mapState(MAP).points.a.written,undefined);
 });
+test('a drawing comes with the version, a drawing chosen in the world stays',async()=>{
+  world();await fillJournal([bundled('a'),bundled('b')],MAP);assert.equal(mapState(MAP).points.a.icon,undefined);
+  await updateMap(MAP,map=>{for(const point of Object.values(map.points))delete point.base.icon;map.points.b.icon='star';map.points.b.pinStyle='classic';});
+  await fillJournal([bundled('a',{icon:'tavern'}),bundled('b',{icon:'tavern'})],MAP);const {a,b}=mapState(MAP).points;
+  assert.equal(a.icon,'tavern');assert.equal(b.icon,'star');assert.equal(b.pinStyle,'classic');
+  const [first,second]=accessiblePlaces([bundled('a',{icon:'tavern'}),bundled('b',{icon:'tavern'})],MAP);assert.equal(first.icon,'tavern');assert.equal(second.icon,'star');assert.equal(second.pinStyle,'classic');
+  const odd=clean({id:'x',icon:'no-such',pinStyle:'constructor'});assert.ok(!('icon'in odd)&&!('pinStyle'in odd));
+});

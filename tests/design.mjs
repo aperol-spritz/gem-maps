@@ -78,9 +78,25 @@ export async function designFlow(page,report,screenshots){
   assert.equal(await menu.getAttribute('open'),null,'Reopen starts with menu closed');
   await page.reload();await page.waitForFunction(()=>game.ready);await open();await selected('aged');
   await atlas.locator('[data-lang=ru]').click();await choose('classic');
+  // Four looks of the markers: drawings by default, animated places keep their picture.
+  await atlas.locator('input[type=search]').fill('');
+  const pins=()=>atlas.evaluate(el=>({all:el.querySelectorAll('.nw-pin').length,drawn:el.querySelectorAll('.nw-pin.nw-drawn').length,pictures:el.querySelectorAll('.nw-pin>:is(img,canvas)').length,pin:el.querySelector('.nw-pin[data-place=justice]')?.style.backgroundImage.length,animated:el.querySelector('.nw-pin[data-place=knowledge]').classList.contains('nw-drawn')}));
+  assert.ok(await atlas.locator('.nw-stage>img').evaluate(img=>img.naturalWidth>1000),'The picture of the map is shown');
+  const drawings=await pins();assert.ok(drawings.drawn>80 && drawings.drawn<drawings.all && drawings.pin>500,JSON.stringify(drawings));assert.equal(drawings.animated,false,'The animated picture stays');
+  const look=async style=>{await palette.click();await menu.locator('[data-pin-style='+style+']').click();assert.equal(await page.evaluate(ID=>game.settings.get(ID,'pinStyle'),ID),style);};
+  await palette.click();await screenshot('menu-markers');await palette.click();await screenshot('markers-both');
+  for(const style of ['shape','art']){await look(style);assert.equal((await pins()).drawn,drawings.drawn);await screenshot('markers-'+style);}
+  await look('classic');assert.equal((await pins()).drawn,0,'The former round markers are still there');await screenshot('markers-classic');await look('both');
+  report.checks.push('four-marker-looks','animated-places-keep-their-picture','one-marker-with-its-own-drawing-and-look');
   assert.match(await atlas.evaluate(el=>getComputedStyle(el,'::before').borderImageSource),/parchment\.png/);
   await atlas.locator('[data-close]').click();await atlas.waitFor({state:'detached'});await open();await selected('classic');
   assert.equal(JSON.stringify(await mapJournals(page)),state,'Design never changes map/world content');
+  const settings=page.locator('.nw-settings'),justice=atlas.locator('.nw-pin[data-place=justice]'),before=await justice.evaluate(el=>el.style.backgroundImage);
+  await atlas.locator('input[type=search]').fill('Hall of Justice');await atlas.locator('nav [data-list-place=justice]').click();await atlas.locator('article [data-point-settings]').click();
+  assert.equal(await settings.locator('[name=icon] option').count(),49);await settings.locator('[name=icon]').selectOption('star');await settings.locator('[name=pinStyle]').selectOption('art');await page.waitForTimeout(300);await settings.screenshot({path:path.join(evidence,'marker-settings.png')});
+  await settings.locator('[type=submit]').click();await settings.waitFor({state:'detached'});await page.waitForFunction(before=>document.querySelector('.nw-pin[data-place=justice]').style.backgroundImage!==before,before);
+  await atlas.locator('article [data-point-settings]').click();assert.equal(await settings.locator('[name=icon]').inputValue(),'star');await settings.locator('[name=icon]').selectOption('temple');await settings.locator('[name=pinStyle]').selectOption('');await settings.locator('[type=submit]').click();await settings.waitFor({state:'detached'});
+  await page.waitForFunction(before=>document.querySelector('.nw-pin[data-place=justice]').style.backgroundImage===before,before);
   await atlas.locator('[data-close]').click();await atlas.waitFor({state:'detached'});
   report.design={geometry:{normal,maximized,compact}};
   report.checks.push('design-menu-between-settings-and-RU','opening-menu-preserves-design','design-menu-selected-checkmark','design-menu-keyboard-choice-Escape-outside-dismiss','design-identical-frame-content-map-geometry-normal-maximized-compact','design-preserves-selection-search-zoom','design-client-only-persists-reopen-reload','design-menu-RU-UA','classic-restored-world-content-unchanged');

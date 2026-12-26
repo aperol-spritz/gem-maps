@@ -2,6 +2,7 @@ import {ID} from './id.mjs';
 import {layerMap,currentLayer,CITY_MAP} from './layers.mjs';
 import {defaultMaps} from './defaults.mjs';
 import {mapJournal,readMap,readSettings,readPages,writeMap,pageChanges,locationPage} from './storage.mjs';
+import {pinTypes,pinStyles} from './pin-icons.mjs';
 import {pageText,searchWords,guideText,textHash,samePiece} from './records.mjs';
 import {groupedPlaces} from './list-groups.mjs';
 export {ID};
@@ -39,12 +40,12 @@ export function recordFor(place,map) {
 }
 // What the module says about a place besides its texts. `base` remembers these
 // values, so a later version can correct what nobody changed in the world.
-const placement=['x','y','en','category','aliases','asset','color','size','period','position','related','district','shape','territoryOnly','keepMarker','omitEnglish','regionOrder','regionLabel'];
+const placement=['x','y','en','category','icon','aliases','asset','color','size','period','position','related','district','shape','territoryOnly','keepMarker','omitEnglish','regionOrder','regionLabel'];
 const print=value=>textHash(JSON.stringify(value ?? null));
 function newRecord(place,map) {
   const local=language=>({name:place[language].name,text:pageText(place,language)});
   const record={id:place.id,custom:Boolean(place.custom || place.area),area:place.area,map,
-    x:place.x,y:place.y,en:place.en,category:place.category,ru:local('ru'),uk:local('uk'),search:{ru:searchWords(place.ru),uk:searchWords(place.uk)},
+    x:place.x,y:place.y,en:place.en,category:place.category,icon:place.icon,ru:local('ru'),uk:local('uk'),search:{ru:searchWords(place.ru),uk:searchWords(place.uk)},
     aliases:place.aliases ?? [],asset:place.asset ?? '',color:place.color??null,size:place.size??null,period:place.period,position:copy(place.position),related:place.related ?? [],district:place.district,
     shape:place.shape?copy(place.shape):place.shape,territoryOnly:Boolean(place.territoryOnly),keepMarker:Boolean(place.keepMarker),omitEnglish:Boolean(place.omitEnglish),regionOrder:place.regionOrder ?? 0,regionLabel:copy(place.regionLabel ?? {enabled:false,audience:'all',size:16}),ownership:{default:0}};
   const notes=guideText(place,'ru');
@@ -65,7 +66,8 @@ export async function fillJournal(base,map) {
       if(record.notes===undefined && fresh.notes){Object.assign(record,{notes:fresh.notes,notesUk:fresh.notesUk});changed=true;}
       const known=record.base;
       if(!known || typeof known!=='object')continue;
-      const follows=(field,own)=>known[field]===print(own) && known[field]!==fresh.base[field];
+      // A field that came with a later version follows it until somebody sets it.
+      const follows=(field,own)=>(known[field] ?? print())===print(own) && known[field]!==fresh.base[field];
       for(const field of placement)if(follows(field,record[field])){record[field]=fresh[field];known[field]=fresh.base[field];changed=true;}
       if(follows('name',[record.ru.name,record.uk.name])){record.ru.name=fresh.ru.name;record.uk.name=fresh.uk.name;known.name=fresh.base.name;changed=true;}
     }
@@ -107,7 +109,7 @@ export function accessiblePlaces(base,map) {
     if(!record)return {...place,aliases:place.aliases ?? [],isCustom:false};
     const {x,y,en,color,size,regionOrder,regionLabel}=record;
     return {...place,aliases:place.aliases ?? [],x,y,en,color:color===undefined?place.color:color,size:size===undefined?place.size:size,regionOrder,regionLabel,
-      ru:{...place.ru,...record.ru},uk:{...place.uk,...record.uk},asset:record.asset ?? place.asset,position:record.position ?? place.position,
+      ru:{...place.ru,...record.ru},uk:{...place.uk,...record.uk},asset:record.asset ?? place.asset,icon:record.icon || place.icon,pinStyle:record.pinStyle,position:record.position ?? place.position,
       shape:record.shape===undefined?place.shape:record.shape,isCustom:false,record};
   }),...Object.values(points).filter(record=>!bundled.has(record.id)).map(own)];
 }
@@ -132,12 +134,14 @@ export function authenticatedRequest(flag,map,data) {
   });
 }
 function publicPatch(patch) {
-  if(!patch || typeof patch!=='object' || Array.isArray(patch) || Object.keys(patch).some(k=>!['x','y','color','size','asset','ru','uk'].includes(k)))throw Error('Недопустимое изменение локации');
+  if(!patch || typeof patch!=='object' || Array.isArray(patch) || Object.keys(patch).some(k=>!['x','y','color','size','asset','icon','pinStyle','ru','uk'].includes(k)))throw Error('Недопустимое изменение локации');
   const result={};
   for(const key of ['x','y'])if(key in patch){if(!Number.isFinite(patch[key])||patch[key]<0||patch[key]>100)throw Error('Неверное положение локации');result[key]=patch[key];}
   if('color'in patch){if(patch.color!==null && !/^#[\da-f]{6}$/i.test(patch.color))throw Error('Неверный цвет');result.color=patch.color;}
   if('size'in patch){if(patch.size!==null && (!Number.isFinite(patch.size)||patch.size<20||patch.size>96))throw Error('Неверный размер');result.size=patch.size;}
   if('asset'in patch){if(typeof patch.asset!=='string'||patch.asset.length>1024||(patch.asset && (!/^(modules|worlds|assets|icons|systems)\//.test(patch.asset)||patch.asset.includes('..')||/[<>\\\x00-\x1f]/.test(patch.asset)||! /\.(jpe?g|png|gif|webp)$/i.test(patch.asset))))throw Error('Неверный путь к изображению');result.asset=patch.asset;}
+  if('icon'in patch){if(!Object.hasOwn(pinTypes,patch.icon))throw Error('Неизвестный значок');result.icon=patch.icon;}
+  if('pinStyle'in patch){if(patch.pinStyle!=='' && !Object.hasOwn(pinStyles,patch.pinStyle))throw Error('Неизвестный значок');result.pinStyle=patch.pinStyle;}
   for(const lang of ['ru','uk'])if(lang in patch){if(typeof patch[lang]?.text!=='string' || patch[lang].text.length>200000)throw Error('Неверный публичный текст');result[lang]=patch[lang].text;}
   return result;
 }

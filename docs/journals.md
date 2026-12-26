@@ -5,23 +5,23 @@ it: since 0.31.0 the title on a card always opens the journal of the map in the 
 (see `fillJournal` in `state.mjs`).
 
 The existing root manifest already declares `city`, label
-**Невервинтер** (folder **GEM · Maps**), type `JournalEntry`, at `packs/city-places-20261226c`.
+**Невервинтер** (folder **GEM · Maps**), type `JournalEntry`, at `packs/city-places-20261226d`.
 Its collection ID is `gem-maps.city`. That declaration and the
 existing journal/page identities are preserved. The new directory allows local
 installation without rewriting the previous `packs/city-v17` database in place.
 
 A second compendium, `gem-maps.baldurs-gate` (label **Врата Балдура**, same folder), is
-built the same way from `data/baldurs-gate.json` into `packs/baldurs-gate-20261226c`. The
+built the same way from `data/baldurs-gate.json` into `packs/baldurs-gate-20261226d`. The
 table `books` in `tools/build-pack.mjs` lists the cities; a new city needs a row there, a
 pack in `module.json` and its data file in `tools/build.mjs`.
 
 `gem-maps.everlund` (label **Эверлунд**) comes from `data/everlund.json` in
-`packs/everlund-20261226c`. This city is shown in 1479 DR. A place with `authored: true`
+`packs/everlund-20261226d`. This city is shown in 1479 DR. A place with `authored: true`
 belongs to the owner's own setting: it has no English name, article or sources, and the
 builder refuses a card that mixes the two kinds.
 
 `gem-maps.high-forest` (label **Высокий лес**) comes from `data/high-forest.json` in
-`packs/high-forest-20261226c`: the High Forest and its neighbours in 1479 DR. It is a
+`packs/high-forest-20261226d`: the High Forest and its neighbours in 1479 DR. It is a
 `region` in `layers.mjs`, so lists speak of regions and settlements. Many of its places
 have no wiki article; they name their book in `sources`, with a label and no `url`.
 The book is written in Russian only (`languages` in `books`); `uk` holds the

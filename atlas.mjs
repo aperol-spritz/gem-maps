@@ -1,3 +1,4 @@
+import {defaultMaps} from './defaults.mjs';
 import {ID} from './id.mjs';
 import {groupedPlaces} from './list-groups.mjs';
 import {unrollAtlas} from './unroll.mjs';
@@ -9,6 +10,7 @@ import {mapPath,canViewMap,canMove,accessiblePlaces,visibility,mapSettings,mapAc
 import {actionHistory} from './history.mjs';
 import {mapSettingsOf,registerState,removePoint,patchPoint,fillJournal,syncTerritoryDefaults,copy} from './state.mjs';
 import {isMapJournal,mapJournal,locationPage,notesPages,collectJournals} from './storage.mjs';
+import {pinStyles,pinImage,pinStyleOf,drawPin,DEFAULT_STYLE} from './pin-icons.mjs';
 import {textFor,proseFor,guideText,notesFor} from './records.mjs';
 import {shareTools,showShared,writtenNotes,writeNote} from './location-notes.mjs';
 import {registerJournalView,refreshJournals} from './journal-view.mjs';
@@ -39,7 +41,7 @@ Object.assign(labels.ru,{seen:'Для игроков',back:'Назад',list:'К
 Object.assign(labels.uk,{seen:'Для гравців',back:'Назад',list:'До списку',related:'Пов’язані локації',districtPlaces:'Локації району',districtLabel:'Район',periodLabel:'Період відомостей',periodAll:'Усі відомості',periodHide:'Без історичних об’єктів',periodHistorical:'Лише історичні',own:'Власна точка кампанії'});
 // Wild country has regions where a city has districts.
 const regionLabels={ru:{district:'Области леса',districtPlaces:'Места этой области',districtLabel:'Область'},uk:{district:'Області лісу',districtPlaces:'Місця цієї області',districtLabel:'Область'}};
-const normalize=value=>value.toLocaleLowerCase().replaceAll('ё','е').replaceAll('’',"'").trim();
+const normalize=value=>value.toLocaleLowerCase().replaceAll('ё','е').replaceAll('\u0302','').replaceAll('’',"'").trim();
 // These maps are crowded: their captions leave the English name to the tooltip, list and card.
 const shortCaptions=['underground','baldurs-gate','everlund','high-forest'];
 const captionFor=(place,language)=>shortCaptions.includes(currentLayer())?place[language].name:nameFor(place,language);
@@ -111,10 +113,13 @@ async function createAtlas() {
   const sidebarButton=document.createElement('button');sidebarButton.dataset.sidebar='';sidebarButton.setAttribute('aria-label','Скрыть панель');sidebarButton.innerHTML='<i class="fas fa-sidebar"></i>';el.querySelector('aside').before(sidebarButton);
   const characterButton=document.createElement('button');characterButton.dataset.characters='';characterButton.title='Персонажи';characterButton.innerHTML='<i class="fas fa-users"></i>';el.querySelector('[data-settings]').before(characterButton);
   const designMenu=document.createElement('details');designMenu.className='nw-design-tools';
-  designMenu.innerHTML='<summary data-design title="Выбрать дизайн" aria-label="Выбрать дизайн" aria-haspopup="menu" aria-expanded="false"><i class="fas fa-palette" aria-hidden="true"></i></summary><div role="menu" aria-label="Дизайн"><strong>Дизайн</strong><button type="button" role="menuitemradio" data-design-choice="classic"><span class="nw-design-swatch nw-design-classic" aria-hidden="true"></span><span>Классический</span><i class="fas fa-check" aria-hidden="true"></i></button><button type="button" role="menuitemradio" data-design-choice="aged"><span class="nw-design-swatch nw-design-aged" aria-hidden="true"></span><span>Старый пергамент</span><i class="fas fa-check" aria-hidden="true"></i></button></div>';
+  designMenu.innerHTML='<summary data-design title="Выбрать дизайн" aria-label="Выбрать дизайн" aria-haspopup="menu" aria-expanded="false"><i class="fas fa-palette" aria-hidden="true"></i></summary><div role="menu" aria-label="Дизайн"><strong>Дизайн</strong><button type="button" role="menuitemradio" data-design-choice="classic"><span class="nw-design-swatch nw-design-classic" aria-hidden="true"></span><span>Классический</span><i class="fas fa-check" aria-hidden="true"></i></button><button type="button" role="menuitemradio" data-design-choice="aged"><span class="nw-design-swatch nw-design-aged" aria-hidden="true"></span><span>Старый пергамент</span><i class="fas fa-check" aria-hidden="true"></i></button><strong>Значки</strong>'+Object.entries(pinStyles).map(([key,{ru}])=>'<button type="button" role="menuitemradio" data-pin-style="'+key+'"><span class="nw-pin-swatch" aria-hidden="true">'+(key==='classic'?'<i class="fas fa-landmark"></i>':'<img alt="" src="'+pinImage('castle',key)+'"><img alt="" src="'+pinImage('tavern',key)+'">')+'</span><span>'+ru+'</span><i class="fas fa-check" aria-hidden="true"></i></button>').join('')+'</div>';
   el.querySelector('[data-settings]').after(designMenu);
   const designButton=designMenu.querySelector('[data-design]');
   const designChoices=[...designMenu.querySelectorAll('[data-design-choice]')];
+  const styleChoices=[...designMenu.querySelectorAll('[data-pin-style]')],menuItems=[...designChoices,...styleChoices];
+  const markStyle=()=>{const chosen=game.settings.get(ID,'pinStyle');for(const choice of styleChoices)choice.setAttribute('aria-checked',String(choice.dataset.pinStyle===chosen));};markStyle();
+  for(const choice of styleChoices)choice.onclick=async()=>{await game.settings.set(ID,'pinStyle',choice.dataset.pinStyle);markStyle();render();closeDesign();designButton.focus({preventScroll:true});};
   function closeDesign(){designMenu.open=false;designButton.setAttribute('aria-expanded','false');}
   function applyDesign(value) {
     const aged=value==='aged';el.dataset.design=aged?'aged':'classic';
@@ -132,9 +137,9 @@ async function createAtlas() {
     if(event.key==='Escape' && designMenu.open){event.preventDefault();event.stopPropagation();closeDesign();designButton.focus({preventScroll:true});return;}
     const keys=['ArrowDown','ArrowUp','Home','End'];if(!keys.includes(event.key))return;
     event.preventDefault();event.stopPropagation();designMenu.open=true;
-    const current=designChoices.indexOf(document.activeElement);
-    const index=event.key==='Home'?0:event.key==='End'?designChoices.length-1:current<0?designChoices.findIndex(button=>button.getAttribute('aria-checked')==='true'):(current+(event.key==='ArrowDown'?1:-1)+designChoices.length)%designChoices.length;
-    designChoices[index].focus({preventScroll:true});
+    const current=menuItems.indexOf(document.activeElement);
+    const index=event.key==='Home'?0:event.key==='End'?menuItems.length-1:current<0?menuItems.findIndex(button=>button.getAttribute('aria-checked')==='true'):(current+(event.key==='ArrowDown'?1:-1)+menuItems.length)%menuItems.length;
+    menuItems[index].focus({preventScroll:true});
   });
   designMenu.addEventListener('focusout',event=>{if(!designMenu.contains(event.relatedTarget))closeDesign();});
   const dismissDesign=event=>{if(!designMenu.contains(event.target))closeDesign();};
@@ -145,7 +150,7 @@ async function createAtlas() {
   manager.innerHTML='<h2>Территории</h2><div class="nw-territory-content"><button data-new-region>Создать территорию</button><button data-outline-selected disabled>Контур выбранной локации</button><label class="nw-check"><input data-show-regions type="checkbox" checked>Показать контуры</label><section class="nw-region-list" data-region-list></section><section data-region-editor-host></section></div>';
   Object.assign(manager.style,{inset:'auto',left:Math.max(10,window.innerWidth-450)+'px',top:'80px',margin:'0'});
   const find=selector=>el.querySelector(selector) ?? manager.querySelector(selector);
-  const stage=find('.nw-stage'),viewport=find('.nw-viewport'),input=find('input[type=search]'),select=find('[data-category]'),periodFilter=find('[data-period-filter]'),img=find('img');
+  const stage=find('.nw-stage'),viewport=find('.nw-viewport'),input=find('input[type=search]'),select=find('[data-category]'),periodFilter=find('[data-period-filter]'),img=find('.nw-stage>img');
   viewport.tabIndex=0;
   img.src=foundry.utils.getRoute(baseMap);
   periodFilter.add(new Option('','all'));periodFilter.hidden=true;accuracy.hidden=true;
@@ -354,13 +359,13 @@ async function createAtlas() {
     renderCharacters(stage,baseMap,actions,explored);
     stopDrawing.refresh?.();stopFog.refresh?.();
     renderTerritoryList();
-    const defaults=mapSettingsOf(baseMap),drawn=new Set();
+    const defaults=mapSettingsOf(baseMap),drawn=new Set(),mapStyle=game.settings.get(ID,'pinStyle');
     for(const place of visible) {
       const name=nameFor(place,language);
       if((place.keepMarker || !(place.area || place.territoryOnly || place.shape?.points?.length>=3)) && (place.isCustom || baseMap===bundledMap) && Number.isFinite(place.x) && Number.isFinite(place.y)) {
         const state=game.user.isGM?visibility(place):null,color=/^#[0-9a-f]{6}$/i.test(place.color ?? '')?place.color:defaults.color,baseSize=Math.max(12,Math.min(96,Number(place.size || defaults.size) || 34));
         // A marker that looks the same is kept: only its place is refreshed.
-        const look=JSON.stringify([name,place.category,color,baseSize,place.asset,place.isCustom,place.area,place.period?.status,place.x,place.y,state,canMove(place),canEditLocation(place),language]);
+        const look=JSON.stringify([name,place.category,place.icon,place.pinStyle,mapStyle,color,baseSize,place.asset,place.isCustom,place.area,place.period?.status,place.x,place.y,state,canMove(place),canEditLocation(place),language]);
         drawn.add(place.id);
         const kept=pins.get(place.id);
         if(kept?.dataset.look===look && kept.isConnected){kept.style.left=place.x+'%';kept.style.top=place.y+'%';continue;}
@@ -370,13 +375,15 @@ async function createAtlas() {
         pin.dataset.place=place.id;
         pin.style.left=place.x+'%';pin.style.top=place.y+'%';
         pin.style.setProperty('--nw-pin-color',color);
-        pin.dataset.baseSize=String(baseSize);
-        pin.style.setProperty('--nw-pin-size',pin.dataset.baseSize+'px');
-        pin.innerHTML='<i class="fas fa-'+(icons[place.category] || icons.landmark)+'" aria-hidden="true"></i>';
-        if(place.asset) {
+        const resize=scale=>{pin.dataset.baseSize=String(Math.round(baseSize*scale*10)/10);pin.style.setProperty('--nw-pin-size',pin.dataset.baseSize+'px');};
+        const round=()=>{pin.innerHTML='<i class="fas fa-'+(icons[place.category] || icons.landmark)+'" aria-hidden="true"></i>';return 1;};
+        // The colour of a group stays until this marker or the whole map gets its own.
+        const own=color.toLowerCase()===defaultMaps[baseMap]?.color?'':color,dress=shown=>shown==='classic'?round():drawPin(pin,place,shown,own);
+        const style=pinStyleOf(place,mapStyle);resize(style==='picture'?round():dress(style));
+        if(style==='picture') {
           const asset=document.createElement('img');asset.src=foundry.utils.getRoute(place.asset);asset.alt='';asset.draggable=false;
           asset.onload=()=>pin.classList.add('nw-asset');
-          asset.onerror=()=>{pin.classList.remove('nw-asset');asset.remove();};pin.append(asset);stillMarker(pin,asset,asset.src);
+          asset.onerror=()=>{pin.classList.remove('nw-asset');asset.remove();pin.querySelector('i:not(.nw-access-icon)')?.remove();resize(dress(pinStyleOf({...place,asset:''},mapStyle)));map?.refreshPins();};pin.append(asset);stillMarker(pin,asset,asset.src);
         }
         pin.setAttribute('aria-label',name);showTooltip(pin,place);
         if(game.user.isGM) {
@@ -604,7 +611,7 @@ Hooks.once('init',()=>{
   registerState();
   registerCharacters();
   registerJournalView();
-  for(const [key,type,value] of [['activeLayer',String,'city'],['layerViews',Object,{}],['cityLayers',Object,{}],['language',String,'ru'],['design',String,'classic'],['window',Object,{}],['view',Object,{}],['sidebarCollapsed',Boolean,false],['rulerPreferences',Object,{}]]) {
+  for(const [key,type,value] of [['activeLayer',String,'city'],['layerViews',Object,{}],['cityLayers',Object,{}],['language',String,'ru'],['design',String,'classic'],['pinStyle',String,DEFAULT_STYLE],['window',Object,{}],['view',Object,{}],['sidebarCollapsed',Boolean,false],['rulerPreferences',Object,{}]]) {
     game.settings.register(ID,key,{scope:'client',config:false,type,default:value});
   }
   game.keybindings.register(ID,'openAtlas',{

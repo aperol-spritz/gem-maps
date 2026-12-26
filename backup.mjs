@@ -2,6 +2,7 @@ import {OLD_ID} from './id.mjs';
 import {renamePaths,bundledPlaces} from './migration.mjs';
 import {ID,copy,mapState,updateMap,strokes,updateStrokes,strokeKey} from './state.mjs';
 import {categories,convertRecord,paragraph} from './records.mjs';
+import {pinTypes,pinStyles} from './pin-icons.mjs';
 import {tr} from './i18n.mjs';
 import {formDialog} from './access.mjs';
 const fail=message=>{throw Error('Резервная копия: '+message);};
@@ -37,6 +38,8 @@ function point(v,key,map) {
   if(v.color!=null)result.color=color(v.color);
   if(v.size!=null)result.size=number(v.size,20,96);
   if(v.asset)result.asset=asset(v.asset);
+  if(v.icon){if(!Object.hasOwn(pinTypes,v.icon))fail('неверный значок');result.icon=v.icon;}
+  if(v.pinStyle){if(!Object.hasOwn(pinStyles,v.pinStyle))fail('неверный значок');result.pinStyle=v.pinStyle;}
   for(const field of ['district'])if(v[field]){if(!id(v[field]))fail('неверная ссылка');result[field]=v[field];}
   for(const field of ['related','aliases'])if(v[field]){if(!Array.isArray(v[field])||v[field].length>200)fail('неверный список');result[field]=v[field].map(s=>text(s,200));if(field==='related' && result[field].some(s=>!id(s)))fail('неверная связь');}
   if(v.period){if(!['dated','historical','uncertain'].includes(v.period.status))fail('неверный период');result.period={status:v.period.status,ru:text(v.period.ru,1000),uk:text(v.period.uk,1000)};}

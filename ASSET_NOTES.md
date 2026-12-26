@@ -20,6 +20,8 @@ The original map files and their visible author notices are preserved:
 - `assets/high-forest.webp`: the High Forest and its surroundings, drawn by code for this
   module. Rivers, roads and towns follow the published maps of the region; trees and
   hills are drawn at random. No caption is painted on it.
+- `pin-icons.mjs`: the marker drawings, made as code for this module. No outside art
+  or font is used.
 - `assets/journals/pins/*.gif`: six user-uploaded animated location images,
   copied unchanged from the koban world's `neverwinter-icons` folder. Included
   in both language journals and as the atlas's default location pin images.

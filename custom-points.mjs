@@ -2,6 +2,7 @@ import {updateMap,mapState,copy} from './state.mjs';
 import {locationPage} from './storage.mjs';
 import {showFloatingDialog} from './window.mjs';
 import {textEditor} from './rich-text.mjs';
+import {iconPicker} from './pin-picker.mjs';
 
 // Create or edit a GM-owned location. Its notes live on a closed journal page;
 // the text for players is edited in the settings of the location.
@@ -29,6 +30,8 @@ export function editPoint({point,map,x,y,language,categories,districts=[]}) {
   field('name').value=point?.ru.name ?? '';
   field('en').value=point?.en ?? '';
   field('category').value=point?.category ?? 'landmark';
+  const picker=iconPicker(field('district').closest('label'),point ?? {category:'landmark'},{language,styles:false});
+  field('category').onchange=()=>picker.follow(field('category').value);
   const notes=textEditor(form,'notes',ua?'Нотатки ведучого — гравці їх не бачать':'Заметки ведущего — игроки их не видят',point?mapState(map).points[point.id]?.notes:'',{page:point && locationPage(map,point.id)});
   dialog.querySelector('[data-cancel]').onclick=()=>dialog.close();
   dialog.onclose=()=>dialog.remove();
@@ -36,7 +39,7 @@ export function editPoint({point,map,x,y,language,categories,districts=[]}) {
     event.preventDefault();
     const name=field('name').value.trim();
     if(!name) {field('name').focus();return;}
-    const metadata={en:field('en').value.trim(),category:field('category').value,district:field('district').value || null,notes:notes()};
+    const metadata={en:field('en').value.trim(),category:field('category').value,district:field('district').value || null,notes:notes(),...picker.read()};
     form.querySelector('[type=submit]').disabled=true;
     try {
       await updateMap(map,current=>{

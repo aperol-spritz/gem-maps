@@ -9,9 +9,9 @@ export const loreCases=[
   {id:'neverwinter-academy',en:'Neverwinter Academy',ru:'Невервинтерская академия',uk:'Невервінтерська академія',fact:{ru:/1372/,uk:/1372/},era:/1372/,historical:true},
   {id:'shining-serpent',en:'Shining Serpent Inn',ru:'Гостиница «Сияющий змей»',uk:'Готель «Сяйний змій»',fact:{ru:/разрушена.*1451/,uk:/зруйновано.*1451/},era:/1451/,historical:true},
   {id:'board-laid-bare',en:'The Board Laid Bare',ru:'«Накрытый стол»',uk:'«Накритий стіл»',fact:{ru:/не подавали/,uk:/не подавали/},era:/XIV/,historical:false},
-  {id:'sune-park',en:'Sacred Park of Sune',ru:'Священный парк Суны',uk:'Священний парк Суни',fact:{ru:/богине любви и красоты/,uk:/богині кохання та краси/},era:/1492/,historical:false},
+  {id:'sune-park',en:'Sacred Park of Sune',ru:'Священный парк Суни',uk:'Священний парк Суни',fact:{ru:/богине любви и красоты/,uk:/богині кохання та краси/},era:/1492/,historical:false},
   {id:'magic-academy',en:'Neverwinter Academy of Magic',ru:'Невервинтерская академия магии',uk:'Невервінтерська академія магії',fact:{ru:/академию уничтожил пожар/,uk:/академію знищила пожежа/},era:/1374/,historical:true},
-  {id:'waukeen-temple',en:'Temple of Waukeen',ru:'Храм Вокин',uk:'Храм Вокін',fact:{ru:/конторы торговых объединений/,uk:/контори торговельних об’єднань/},era:/1374/,historical:false,outsideCatalogue:true},
+  {id:'waukeen-temple',en:'Temple of Waukeen',ru:'Храм Воукин',uk:'Храм Вокін',fact:{ru:/конторы торговых объединений/,uk:/контори торговельних об’єднань/},era:/1374/,historical:false,outsideCatalogue:true},
   {id:'sand-shop',en:"Sand's Magic Shop",ru:'Магическая лавка Сэнда',uk:'Магічна крамниця Сенда',fact:{ru:/Сифон Вантина/,uk:/Сифон Вантіна/},era:/1374/,historical:true},
   {id:'sunken-flagon',en:'Sunken Flagon',ru:'Таверна «Затонувшая кружка»',uk:'Таверна «Затонулий кухоль»',fact:{ru:/Дункана Фарлонга/,uk:/Дункана Фарлонга/},era:/1374/,historical:true}
 ];

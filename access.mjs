@@ -1,6 +1,7 @@
 import {tr} from './i18n.mjs';
 import {ID,mapState,recordFor,patchPoint,updateMap,permission,canEditLocation,editPublicLocation} from './state.mjs';
 import {showFloatingDialog} from './window.mjs';
+import {iconPicker} from './pin-picker.mjs';
 import {textEditor} from './rich-text.mjs';
 import {locationPage} from './storage.mjs';
 export {BUNDLED_MAP,mapPath,canViewMap,canMove,accessiblePlaces,visibility,movePoint} from './state.mjs';
@@ -112,7 +113,7 @@ export async function pointSettings(place,map) {
   }
   let upload;
   const ui=formDialog('Точка — '+place[game.settings.get(ID,'language')].name,
-    '<label class="nw-check"><input name="individual" type="checkbox">Свой цвет и размер</label><small>Изменение цвета или размера автоматически включает индивидуальный вид.</small><label>Цвет'+colorFields+'</label><label>Размер, px<input name="size" type="number" min="12" max="96" required></label><label>Свой значок — JPG, PNG, GIF<input name="asset" type="text" placeholder="Путь к изображению"></label><div class="nw-form-actions"><button type="button" data-browse>Выбрать файл</button><label class="nw-upload">Загрузить<input name="upload" type="file" accept=".jpg,.jpeg,.png,.gif,.webp,image/jpeg,image/png,image/gif,image/webp"></label></div><span data-editor="publicRu"></span><span data-editor="publicUk"></span><fieldset data-permissions><legend>Доступ к локации</legend></fieldset>',
+    '<label class="nw-check"><input name="individual" type="checkbox">Свой цвет и размер</label><small>Изменение цвета или размера автоматически включает индивидуальный вид.</small><label>Цвет'+colorFields+'</label><label>Размер, px<input name="size" type="number" min="12" max="96" required></label><label>Своё изображение вместо значка — JPG, PNG, GIF<input name="asset" type="text" placeholder="Путь к изображению"></label><div class="nw-form-actions"><button type="button" data-browse>Выбрать файл</button><label class="nw-upload">Загрузить<input name="upload" type="file" accept=".jpg,.jpeg,.png,.gif,.webp,image/jpeg,image/png,image/gif,image/webp"></label></div><span data-editor="publicRu"></span><span data-editor="publicUk"></span><fieldset data-permissions><legend>Доступ к локации</legend></fieldset>',
     async form=>{
       await upload;
       const asset=form.elements.asset.value.trim();
@@ -120,18 +121,19 @@ export async function pointSettings(place,map) {
       await editPublicLocation(place,map,{
         ...texts(),
         color:form.elements.individual.checked?form.elements.color.value:null,
-        size:form.elements.individual.checked?Number(form.elements.size.value):null,asset});
+        size:form.elements.individual.checked?Number(form.elements.size.value):null,asset,...picker.read()});
     },{gmOnly:false});
   const fields=ui.form.elements,texts=publicTexts(ui,data,map);
   fields.individual.checked=Boolean(data.color || data.size);
   fields.color.value=data.color || defaults.color;fields.size.value=data.size || defaults.size;
-  const individual=()=>{fields.individual.checked=true;};
+  const picker=iconPicker(fields.individual.closest('label'),{...place,icon:data.icon || place.icon,pinStyle:data.pinStyle},{color:()=>fields.individual.checked?fields.color.value:''});
+  const individual=()=>{fields.individual.checked=true;picker.refresh();};fields.individual.onchange=picker.refresh;
   bindColor(ui.form,individual);fields.size.oninput=individual;
   fields.asset.value=data.asset ?? '';
   const Picker=foundry.applications.apps.FilePicker.implementation;
   ui.form.querySelector('[data-browse]').onclick=async()=>{
-    const picker=new Picker({type:'image',current:fields.asset.value,callback:path=>{fields.asset.value=path;}});
-    await picker.render({force:true});picker.bringToFront();
+    const files=new Picker({type:'image',current:fields.asset.value,callback:path=>{fields.asset.value=path;}});
+    await files.render({force:true});files.bringToFront();
   };
   fields.upload.onchange=()=>{
     const file=fields.upload.files[0];

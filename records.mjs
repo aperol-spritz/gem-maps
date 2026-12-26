@@ -2,6 +2,7 @@ import {linkNames} from './wiki.mjs';
 import {cityYear,layerCity} from './layers.mjs';
 // Location records: conversion of plain reference texts and validation of
 // data that a page owner could have changed outside this module.
+import {pinTypes,pinStyles} from './pin-icons.mjs';
 export const categories=['landmark','temple','water','inn','district','shop','service','settlement','ruin','nature'];
 export const escapeHTML=text=>String(text ?? '').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 export const paragraph=text=>'<p>'+escapeHTML(text).replaceAll('\n','<br>')+'</p>';
@@ -119,6 +120,8 @@ export function clean(source) {
     category:categories.includes(point.category)?point.category:'landmark',aliases:strings(point.aliases),related:strings(point.related),
     uk:{name:string(point.uk?.name),text:string(point.uk?.text)},search:{ru:string(point.search?.ru),uk:string(point.search?.uk)}});
   if(point.asset!==undefined && !validAsset(string(point.asset)))point.asset='';
+  if(point.icon!==undefined && !Object.hasOwn(pinTypes,string(point.icon)))delete point.icon;
+  if(point.pinStyle!==undefined && !Object.hasOwn(pinStyles,string(point.pinStyle)))delete point.pinStyle;
   if(point.shape!=null && !(Array.isArray(point.shape.points) && point.shape.points.every(p=>Array.isArray(p) && p.length===2 && p.every(Number.isFinite))))point.shape=null;
   if(point.revealed!==undefined)point.revealed=Array.isArray(point.revealed)?point.revealed.filter(object).map(piece=>({ru:string(piece.ru),uk:string(piece.uk)})).filter(piece=>piece.ru || piece.uk):[];
   for(const field of ['period','position','regionLabel'])if(point[field]!==undefined && !object(point[field]))delete point[field];

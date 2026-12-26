@@ -41,10 +41,11 @@
 .nw-stage { position:absolute; overflow-anchor:none; will-change:transform; }
 .nw-stage img { display:block; width:100%; height:auto; border:0; }
 .nw-atlas .nw-pin { position:absolute; z-index:4; transform:translate(-50%,-50%); min-height:var(--nw-pin-size,34px); width:var(--nw-pin-size,34px); height:var(--nw-pin-size,34px); border:1px solid #fff9e7; outline:1px solid #2d1c16; padding:0; border-radius:50%; color:#fffdf2; background:var(--nw-pin-color,#a94328); box-shadow:0 2px 5px #000b; display:grid; place-content:center; font-size:calc(var(--nw-pin-size,34px) * .43); cursor:grab; }
-.nw-atlas .nw-pin[aria-pressed=true] { background:var(--nw-pin-color,#a94328); outline:1px solid #f5b83a; outline-offset:1px; }
+.nw-atlas .nw-pin:not(.nw-drawn)[aria-pressed=true] { background:var(--nw-pin-color,#a94328); outline:1px solid #f5b83a; outline-offset:1px; }
 .nw-atlas .nw-historical { border-style:dashed; }
 /* A marker grows under a free pointer only: held or dragged, it shows its place. */
-.nw-atlas .nw-pin:hover { background:var(--nw-pin-color,#a94328); z-index:7; }
+.nw-atlas .nw-pin:hover { z-index:7; }
+.nw-atlas .nw-pin:not(.nw-drawn):hover { background:var(--nw-pin-color,#a94328); }
 .nw-atlas .nw-pin:hover:is(:not(:active),:has(>.nw-access-icon:active)) { transform:translate(-50%,-50%) scale(5); }
 .nw-atlas .nw-pin:active:not(:has(>.nw-access-icon:active))::after { content:""; position:absolute; inset:-200%; border-radius:50%; }
 .nw-stage[data-gesture=pin] .nw-pin { transition:none; transform:translate(-50%,-50%)!important; }
@@ -94,6 +95,17 @@
 .nw-settings .nw-colors,.nw-label-appearance .nw-colors { display:flex; gap:8px; align-items:center; min-width:0; }
 .nw-settings .nw-colors input[type=color],.nw-label-appearance .nw-colors input[type=color] { flex:0 0 48px; height:32px; padding:2px; }
 .nw-settings .nw-colors input[name=colorHex],.nw-label-appearance .nw-colors input:not([type=color]) { flex:1; min-width:0; }
+/* A drawn marker (pin-icons.mjs) is its picture alone: no field, rim or shadow. */
+.nw-atlas .nw-pin.nw-drawn { border:0; border-radius:0; outline:0; box-shadow:none; background-color:transparent; background-position:center; background-size:contain; background-repeat:no-repeat; }
+.nw-atlas .nw-pin.nw-drawn.nw-historical { opacity:.8; }
+.nw-atlas .nw-pin.nw-drawn:focus-visible { outline:2px solid #f5b83a; }
+.nw-atlas .nw-pin.nw-drawn[aria-pressed=true] { filter:drop-shadow(0 0 2px #fff6c8) drop-shadow(0 0 3px #f5b83a); }
+.nw-pin-swatch { flex:0 0 58px; display:flex; justify-content:center; gap:2px; }
+.nw-pin-swatch>img { width:28px; height:28px; }
+.nw-pin-swatch>i { display:grid; place-items:center; width:26px; height:26px; border:1px solid #fff9e7; outline:1px solid #2d1c16; border-radius:50%; background:#a94328; color:#fffdf2; font-size:13px; }
+.nw-icon-picker { display:grid; grid-template-columns:64px minmax(0,1fr); align-items:center; gap:10px; }
+.nw-icon-picker>img { width:60px; height:60px; border:0; }
+.nw-icon-picker>div { grid-column:2; display:grid; gap:8px; }
 .nw-atlas .nw-pin[hidden],.nw-atlas article[hidden] { display:none; }
 .nw-atlas aside { padding:10px 0 0 14px; overflow:auto; min-height:0; display:flex; flex-direction:column; gap:7px; scrollbar-color:#a68b5c transparent; font-family:Arial,sans-serif; }
 .nw-atlas aside>* { flex-shrink:0; }
@@ -148,11 +160,11 @@
 .nw-tools details strong,.nw-tools details output { width:100%; }
 .nw-tools details label { display:flex; align-items:center; gap:5px; }
 .nw-tools .nw-design-tools>div { display:grid; gap:6px; min-width:230px; }
-.nw-tools .nw-design-tools [data-design-choice] { display:flex; align-items:center; gap:10px; width:100%; padding:8px; text-align:left; }
-.nw-design-tools [data-design-choice]>span:not(.nw-design-swatch) { flex:1; }
-.nw-design-tools [data-design-choice]>i { visibility:hidden; }
-.nw-design-tools [data-design-choice][aria-checked=true] { background:#c3a36955; border-color:#79552c; }
-.nw-design-tools [data-design-choice][aria-checked=true]>i { visibility:visible; }
+.nw-tools .nw-design-tools [role=menuitemradio] { display:flex; align-items:center; gap:10px; width:100%; padding:8px; text-align:left; }
+.nw-design-tools [role=menuitemradio]>span:not(.nw-design-swatch,.nw-pin-swatch) { flex:1; }
+.nw-design-tools [role=menuitemradio]>i { visibility:hidden; }
+.nw-design-tools [role=menuitemradio][aria-checked=true] { background:#c3a36955; border-color:#79552c; }
+.nw-design-tools [role=menuitemradio][aria-checked=true]>i { visibility:visible; }
 .nw-design-swatch { flex:0 0 40px; height:28px; border:1px solid #9d7a46; border-radius:3px; background-position:center; background-size:cover; }
 .nw-design-classic { background-image:url("assets/parchment.png"); }
 .nw-design-aged { background-image:url("assets/parchment-aged.png"); }
@@ -325,3 +337,5 @@
 .nw-tools .nw-city-tools [data-city] { width:100%; padding:7px 9px; text-align:left; }
 .nw-tools .nw-city-tools [data-city][aria-pressed=true] { color:#fff5df; background:#68452a; }
 .nw-city-tools[hidden],.nw-city-tools [hidden],.nw-layer-switch[hidden] { display:none; }
+
+.nw-atlas .nw-pin.nw-drawn .nw-access-icon { right:-8%; bottom:-8%; width:calc(var(--nw-pin-size)*.34); height:calc(var(--nw-pin-size)*.34); font-size:calc(var(--nw-pin-size)*.19); }

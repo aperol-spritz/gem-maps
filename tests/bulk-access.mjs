@@ -22,14 +22,14 @@ export async function bulkAccess(page,report){
  await atlas.locator('[data-close]').click();await atlas.waitFor({state:'detached'});await page.locator('body').click({position:{x:500,y:20}});await page.keyboard.press('KeyM');await atlas.waitFor();
  assert.equal(await atlas.locator('.nw-access-icon').first().getAttribute('data-access'),'none');
  // One player may know more than the others; everybody else keeps their access.
- const player=await page.evaluate(async()=>(await User.create({name:'Bulk Scout',role:CONST.USER_ROLES.PLAYER})).id);
+ const [player,other]=await page.evaluate(async()=>(await User.createDocuments([{name:'Bulk Scout',role:CONST.USER_ROLES.PLAYER},{name:'Bulk Novice',role:CONST.USER_ROLES.PLAYER}])).map(user=>user.id));
  try{
   await atlas.locator('[data-map-access]').click();await settings.locator(`[data-marker-user="${player}"]`).selectOption('3');await settings.locator('[type=submit]').click();await settings.waitFor({state:'detached'});
   let points=(await readMap(page,map)).points;for(const id of ids)assert.deepEqual(points[id].ownership,{default:0,[player]:3});
   await atlas.locator('.nw-access-icon[data-access=partial]').first().waitFor();
   await atlas.locator('[data-map-access]').click();assert.match(await settings.locator('[data-marker-permissions]').innerText(),new RegExp(ids.length+' / '));await settings.locator(`[data-marker-user="${player}"]`).selectOption('-1');await settings.locator('[type=submit]').click();await settings.waitFor({state:'detached'});
   points=(await readMap(page,map)).points;for(const id of ids)assert.deepEqual(points[id].ownership,{default:0});
- }finally{await page.evaluate(id=>game.users.get(id)?.delete(),player);}
+ }finally{await page.evaluate(async ids=>{for(const id of ids)await game.users.get(id)?.delete();},[player,other]);}
  await atlas.locator('.nw-access-icon[data-access=none]').first().waitFor();
  await atlas.locator('[data-map-access]').click();await settings.locator('[name=allMarkerAccess]').selectOption('2');await settings.locator('[data-cancel]').click();
  assert.equal(await atlas.locator('.nw-access-icon').first().getAttribute('data-access'),'none');

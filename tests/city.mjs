@@ -346,7 +346,7 @@ try {
   assert.ok(panAfter.x>panBefore.x+40,'Map pan scrolls');
   report.checks.push('wheel-zoom-in-out','map-pan');
   await atlas.locator('[data-add]').click();
-  const image=await atlas.locator('img').boundingBox();
+  const image=await atlas.locator('.nw-stage>img').boundingBox();
   const click=await viewport.evaluate(element=>{
     const rect=element.getBoundingClientRect();
     for(const [x,y] of [[.4,.4],[.6,.3],[.7,.6]]) {
